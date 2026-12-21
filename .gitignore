@@ -1,0 +1,15 @@
+# Dependencies & build artifacts
+node_modules/
+
+# Heavy media files (raw footage & rendered exports)
+raw/*.mp4
+raw/*.mov
+raw/*.mp3
+raw/*.wav
+exports/**/*.mp4
+exports/**/*.mov
+exports/**/*.png
+exports/**/*.jpg
+
+# Keep directory structure
+!.gitkeep
