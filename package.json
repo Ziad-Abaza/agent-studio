@@ -8,6 +8,7 @@
     "dev:server": "node server/index.js",
     "dev:client": "vite",
     "build": "vite build",
+    "audit:ui": "node scripts/usability-audit.mjs",
     "start": "node server/index.js"
   },
   "dependencies": {

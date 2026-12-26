@@ -27,8 +27,15 @@ import {
   Wand2,
   Sparkles,
   FileText,
+  GripVertical,
+  ChevronDown,
+  ChevronUp,
+  Clapperboard,
+  Captions,
+  Rocket,
 } from 'lucide-react';
 import { api } from '../api';
+import { StageEmptyState, StageRunningBanner, StageNextStepBar } from './StageStateBlocks';
 import {
   FORMAT_OPTIONS,
   FPS_OPTIONS,
@@ -79,14 +86,20 @@ function shiftSrtTimestamp(ts, deltaSec) {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
 }
 
-export function PlanningStageView({ project, onSaveOutput }) {
+export function PlanningStageView({ project, onSaveOutput, onRunStage, onNextStage, onApproveNext, actionBusy }) {
   const output = project.stages.planning.output;
+  const stageStatus = project.stages?.planning?.status;
   const [scenes, setScenes] = useState(output?.scenes || []);
   const [summary, setSummary] = useState(output?.summary || '');
   const [hook, setHook] = useState(output?.hook || '');
   const [cta, setCta] = useState(output?.cta || '');
   const [savedToast, setSavedToast] = useState(false);
   const [genImgIdx, setGenImgIdx] = useState(null);
+  const [focusedSceneIdx, setFocusedSceneIdx] = useState(null);
+  const [expandedDetails, setExpandedDetails] = useState({});
+  const [dragIdx, setDragIdx] = useState(null);
+  const [dragOverIdx, setDragOverIdx] = useState(null);
+  const sceneRefs = useRef([]);
 
   useEffect(() => {
     setScenes(output?.scenes || []);
@@ -95,11 +108,52 @@ export function PlanningStageView({ project, onSaveOutput }) {
     setCta(output?.cta || '');
   }, [output]);
 
+  const jumpToScene = (idx) => {
+    setFocusedSceneIdx(idx);
+    sceneRefs.current[idx]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => setFocusedSceneIdx((prev) => (prev === idx ? null : prev)), 1800);
+  };
+
+  const toggleSceneDetails = (idx) => {
+    setExpandedDetails((prev) => ({ ...prev, [idx]: !prev[idx] }));
+  };
+
+  const handleDropScene = (targetIdx) => {
+    if (dragIdx === null || dragIdx === targetIdx) {
+      setDragIdx(null);
+      setDragOverIdx(null);
+      return;
+    }
+    setScenes((prev) => {
+      const next = [...prev];
+      const [moved] = next.splice(dragIdx, 1);
+      next.splice(targetIdx, 0, moved);
+      return next;
+    });
+    setDragIdx(null);
+    setDragOverIdx(null);
+  };
+
+  if (stageStatus === 'running' && !output) {
+    return (
+      <StageRunningBanner
+        stageLabel="التخطيط والسيناريو"
+        agentLabel="وكيل التخطيط"
+        latestLog={(project.logs || []).slice().reverse().find((l) => l.stage === 'planning')}
+      />
+    );
+  }
+
   if (!output) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#1E2738] bg-[#0C1018]/60 p-12 text-center text-sm text-slate-400">
-        اضغط على <strong className="text-cyan-400">تشغيل المرحلة</strong> ليقوم وكيل التخطيط بتحليل الفكرة وبناء جدول المشاهد.
-      </div>
+      <StageEmptyState
+        icon={FileText}
+        title="ابدأ ببناء السيناريو وجدول المشاهد"
+        description="سيقوم وكيل التخطيط بتحليل فكرة الفيديو والجمهور المستهدف لإنشاء الجملة الافتتاحية (Hook)، جدول المشاهد بالتوقيتات، والتعليق الصوتي."
+        actionLabel="تشغيل مرحلة التخطيط"
+        onRun={onRunStage}
+        disabled={project.status === 'running' || !!actionBusy}
+      />
     );
   }
 
@@ -226,11 +280,11 @@ export function PlanningStageView({ project, onSaveOutput }) {
   return (
     <div className="space-y-4">
       {/* Plan Header & Controls */}
-      <div className="rounded-2xl bg-[#0C1018] border border-[#1E2738] p-5 space-y-4">
+      <div className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <span className="text-xs font-bold text-cyan-400">جدول المشاهد والسيناريو</span>
-            <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-lg bg-[#06080C] border border-[#1E2738] text-slate-300">
+            <span className="font-mono text-[11px] px-2.5 py-0.5 rounded-lg bg-studio-recessed border border-studio-border-subtle text-slate-300">
               {scenes.length} مشاهد • {formatTimecode(totalDuration)}
             </span>
             {totalWords > 0 && (
@@ -238,7 +292,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
                 className={`font-mono text-[11px] px-2.5 py-0.5 rounded-lg border ${
                   estVoiceSec > totalDuration * 1.25
                     ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
-                    : 'bg-[#06080C] border-[#1E2738] text-slate-400'
+                    : 'bg-studio-recessed border-studio-border-subtle text-studio-secondary'
                 }`}
                 title="الوقت التقديري للإلقاء الصوتي مقارنة بمدة الفيديو"
               >
@@ -252,7 +306,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
               <button
                 type="button"
                 onClick={importFromProjectScript}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#131924] hover:bg-slate-800 border border-[#1E2738] text-xs font-semibold text-slate-300"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-studio-s2 hover:bg-slate-800 border border-studio-border-subtle text-xs font-semibold text-slate-300"
               >
                 <FileText className="w-3.5 h-3.5 text-amber-400" />
                 <span>استيراد من النص</span>
@@ -261,7 +315,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
             <button
               type="button"
               onClick={autoDistributeTimings}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#131924] hover:bg-slate-800 border border-[#1E2738] text-xs font-semibold text-slate-300"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-studio-s2 hover:bg-slate-800 border border-studio-border-subtle text-xs font-semibold text-slate-300"
             >
               <Clock className="w-3.5 h-3.5 text-cyan-400" />
               <span>توزيع التوقيتات</span>
@@ -269,7 +323,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
             <button
               type="button"
               onClick={addScene}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#131924] hover:bg-slate-800 border border-[#1E2738] text-xs font-semibold text-slate-300"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-studio-s2 hover:bg-slate-800 border border-studio-border-subtle text-xs font-semibold text-slate-300"
             >
               <Plus className="w-3.5 h-3.5 text-emerald-400" />
               <span>إضافة مشهد</span>
@@ -277,7 +331,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
             <button
               type="button"
               onClick={handleSave}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-studio-accent hover:bg-studio-accent-hover text-studio-on-accent text-xs font-bold transition"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{savedToast ? 'تم الحفظ ✓' : 'حفظ الخطة'}</span>
@@ -288,25 +342,32 @@ export function PlanningStageView({ project, onSaveOutput }) {
         {/* Visual Proportional Scene Timeline Strip */}
         {scenes.length > 0 && totalDuration > 0 && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-[10px] font-mono text-slate-500">
+            <div className="flex items-center justify-between text-[10px] font-mono text-studio-muted">
               <span>00:00.0</span>
               <span>شريط توزيع المشاهد الزمني</span>
               <span>{formatTimecode(totalDuration)}</span>
             </div>
-            <div className="h-7 rounded-xl bg-[#06080C] border border-[#1E2738] p-1 flex gap-1 overflow-hidden">
+            <div className="h-8 rounded-xl bg-studio-recessed border border-studio-border-subtle p-1 flex gap-1 overflow-hidden">
               {scenes.map((s, idx) => {
                 const dur = Math.max(0.5, (Number(s.endSec) || 0) - (Number(s.startSec) || 0));
                 const pct = Math.max(4, (dur / totalDuration) * 100);
+                const isFocused = focusedSceneIdx === idx;
                 return (
-                  <div
+                  <button
                     key={idx}
+                    type="button"
+                    onClick={() => jumpToScene(idx)}
                     style={{ width: `${pct}%` }}
-                    title={`${s.title} (${dur.toFixed(1)}s)`}
-                    className="h-full rounded-lg bg-cyan-500/20 border border-cyan-500/40 px-2 flex items-center justify-between text-[10px] text-cyan-200 truncate"
+                    title={`الانتقال إلى مشهد ${idx + 1}: ${s.title} (${dur.toFixed(1)}s)`}
+                    className={`h-full rounded-lg border px-2 flex items-center justify-between text-[10px] truncate cursor-pointer transition ${
+                      isFocused
+                        ? 'bg-cyan-500/35 border-cyan-400 text-white'
+                        : 'bg-cyan-500/18 hover:bg-cyan-500/30 border-cyan-500/40 text-cyan-200'
+                    }`}
                   >
                     <span className="font-bold truncate">{idx + 1}. {s.title}</span>
                     <span className="font-mono opacity-75 shrink-0 mr-1">{dur.toFixed(1)}s</span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -315,43 +376,76 @@ export function PlanningStageView({ project, onSaveOutput }) {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <div className="md:col-span-3">
-            <label className="block text-[11px] text-slate-400 mb-1">ملخص الخطة الإنتاجية</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">ملخص الخطة الإنتاجية</label>
             <input
               type="text"
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3.5 py-2 text-xs text-white focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3.5 py-2 text-xs text-white focus:border-studio-accent focus:outline-none"
             />
           </div>
           <div className="md:col-span-2">
-            <label className="block text-[11px] text-slate-400 mb-1">الجملة الافتتاحية (Hook)</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">الجملة الافتتاحية (Hook)</label>
             <input
               type="text"
               value={hook}
               onChange={(e) => setHook(e.target.value)}
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3.5 py-2 text-xs text-amber-300 font-semibold focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3.5 py-2 text-xs text-amber-300 font-semibold focus:border-studio-accent focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">الدعوة للإجراء (CTA)</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">الدعوة للإجراء (CTA)</label>
             <input
               type="text"
               value={cta}
               onChange={(e) => setCta(e.target.value)}
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3.5 py-2 text-xs text-emerald-300 font-semibold focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3.5 py-2 text-xs text-emerald-300 font-semibold focus:border-studio-accent focus:outline-none"
             />
           </div>
         </div>
       </div>
 
-      {/* Scenes List */}
+      {/* Scenes List (Direct Manipulation: Drag & Drop + Progressive Disclosure) */}
       <div className="space-y-3">
         {scenes.map((scene, idx) => {
           const dur = Math.max(0, (Number(scene.endSec) || 0) - (Number(scene.startSec) || 0));
+          const isDetailsOpen = !!expandedDetails[idx];
+          const isFocused = focusedSceneIdx === idx;
+          const isDragOver = dragOverIdx === idx && dragIdx !== idx;
           return (
-            <div key={idx} className="rounded-2xl bg-[#0C1018] border border-[#1E2738] p-4 space-y-3">
+            <div
+              key={idx}
+              ref={(el) => {
+                sceneRefs.current[idx] = el;
+              }}
+              draggable
+              onDragStart={() => setDragIdx(idx)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                if (dragOverIdx !== idx) setDragOverIdx(idx);
+              }}
+              onDragLeave={() => setDragOverIdx((prev) => (prev === idx ? null : prev))}
+              onDrop={() => handleDropScene(idx)}
+              onDragEnd={() => {
+                setDragIdx(null);
+                setDragOverIdx(null);
+              }}
+              className={`rounded-2xl bg-studio-s1 border p-4 space-y-3 transition ${
+                isDragOver
+                  ? 'border-cyan-400 ring-2 ring-cyan-500/30 bg-cyan-500/5'
+                  : isFocused
+                    ? 'border-cyan-500 ring-2 ring-cyan-500/20'
+                    : 'border-studio-border-subtle'
+              }`}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                  <span
+                    className="p-1 rounded-md text-studio-muted hover:text-cyan-300 cursor-grab active:cursor-grabbing shrink-0"
+                    title="اسحب لإعادة ترتيب المشهد"
+                  >
+                    <GripVertical className="w-4 h-4" />
+                  </span>
                   <span className="w-6 h-6 rounded-lg bg-cyan-500/20 text-cyan-300 text-xs font-bold flex items-center justify-center shrink-0">
                     {idx + 1}
                   </span>
@@ -359,16 +453,16 @@ export function PlanningStageView({ project, onSaveOutput }) {
                     type="text"
                     value={scene.title}
                     onChange={(e) => updateScene(idx, 'title', e.target.value)}
-                    className="flex-1 max-w-xs rounded-lg bg-[#06080C] border border-[#1E2738] px-2.5 py-1 text-xs font-bold text-white focus:border-cyan-500 focus:outline-none"
+                    className="flex-1 max-w-xs rounded-lg bg-studio-recessed border border-studio-border-subtle px-2.5 py-1 text-xs font-bold text-white focus:border-studio-accent focus:outline-none"
                   />
-                  <span className="text-[11px] font-mono text-slate-400 px-2 py-0.5 rounded bg-[#06080C] border border-[#1E2738]">
+                  <span className="text-[11px] font-mono text-studio-secondary px-2 py-0.5 rounded bg-studio-recessed border border-studio-border-subtle">
                     {dur.toFixed(1)}s
                   </span>
                 </div>
 
                 <div className="flex items-center gap-1.5">
-                  <div className="flex items-center gap-1 bg-[#06080C] border border-[#1E2738] rounded-lg px-2 py-1 font-mono text-[11px]">
-                    <span className="text-slate-500">من</span>
+                  <div className="flex items-center gap-1 bg-studio-recessed border border-studio-border-subtle rounded-lg px-2 py-1 font-mono text-[11px]">
+                    <span className="text-studio-muted">من</span>
                     <input
                       type="number"
                       step="0.5"
@@ -376,7 +470,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
                       onChange={(e) => updateScene(idx, 'startSec', Number(e.target.value))}
                       className="w-12 bg-transparent text-cyan-300 text-center focus:outline-none"
                     />
-                    <span className="text-slate-500">إلى</span>
+                    <span className="text-studio-muted">إلى</span>
                     <input
                       type="number"
                       step="0.5"
@@ -384,14 +478,14 @@ export function PlanningStageView({ project, onSaveOutput }) {
                       onChange={(e) => updateScene(idx, 'endSec', Number(e.target.value))}
                       className="w-12 bg-transparent text-cyan-300 text-center focus:outline-none"
                     />
-                    <span className="text-slate-500">ث</span>
+                    <span className="text-studio-muted">ث</span>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => moveScene(idx, -1)}
                     disabled={idx === 0}
-                    className="p-1.5 rounded-lg bg-[#131924] text-slate-400 hover:text-white disabled:opacity-30"
+                    className="p-1.5 rounded-lg bg-studio-s2 text-studio-secondary hover:text-white disabled:opacity-30"
                     title="تحريك لأعلى"
                   >
                     <ArrowUp className="w-3.5 h-3.5" />
@@ -400,7 +494,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
                     type="button"
                     onClick={() => moveScene(idx, 1)}
                     disabled={idx === scenes.length - 1}
-                    className="p-1.5 rounded-lg bg-[#131924] text-slate-400 hover:text-white disabled:opacity-30"
+                    className="p-1.5 rounded-lg bg-studio-s2 text-studio-secondary hover:text-white disabled:opacity-30"
                     title="تحريك لأسفل"
                   >
                     <ArrowDown className="w-3.5 h-3.5" />
@@ -408,7 +502,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
                   <button
                     type="button"
                     onClick={() => duplicateScene(idx)}
-                    className="p-1.5 rounded-lg bg-[#131924] text-slate-400 hover:text-cyan-400"
+                    className="p-1.5 rounded-lg bg-studio-s2 text-studio-secondary hover:text-cyan-400"
                     title="تكرار المشهد"
                   >
                     <Copy className="w-3.5 h-3.5" />
@@ -416,7 +510,7 @@ export function PlanningStageView({ project, onSaveOutput }) {
                   <button
                     type="button"
                     onClick={() => deleteScene(idx)}
-                    className="p-1.5 rounded-lg bg-[#131924] text-slate-400 hover:text-rose-400"
+                    className="p-1.5 rounded-lg bg-studio-s2 text-studio-secondary hover:text-rose-400"
                     title="حذف المشهد"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -426,50 +520,69 @@ export function PlanningStageView({ project, onSaveOutput }) {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] text-slate-400 mb-1">التعليق الصوتي / الكابشن</label>
+                  <label className="block text-[11px] text-studio-secondary mb-1">التعليق الصوتي / الكابشن</label>
                   <textarea
                     rows={2}
                     value={scene.narration}
                     onChange={(e) => updateScene(idx, 'narration', e.target.value)}
-                    className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-2 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none"
+                    className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-2 text-xs text-slate-100 focus:border-studio-accent focus:outline-none"
                   />
                 </div>
                 <div className="space-y-2">
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">النص الظاهر على الشاشة (Headline)</label>
+                    <label className="block text-[11px] text-studio-secondary mb-1">النص الظاهر على الشاشة (Headline)</label>
                     <input
                       type="text"
                       value={scene.onScreenText}
                       onChange={(e) => updateScene(idx, 'onScreenText', e.target.value)}
-                      className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-1.5 text-xs text-cyan-300 font-bold focus:border-cyan-500 focus:outline-none"
+                      className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-2 text-xs text-cyan-300 font-bold focus:border-studio-accent focus:outline-none"
                     />
                   </div>
+                  <div className="flex items-center justify-between pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => toggleSceneDetails(idx)}
+                      className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-studio-secondary hover:text-cyan-300 transition"
+                    >
+                      {isDetailsOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                      <span>تفاصيل الإخراج البصري والصور</span>
+                      {scene.imageUrl && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" title="توجد صورة مولدة" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {isDetailsOpen && (
+                <div className="pt-3 border-t border-studio-border-subtle/80 grid grid-cols-1 md:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-[11px] text-slate-400 mb-1">التوجيه البصري</label>
+                    <label className="block text-[11px] text-studio-secondary mb-1">التوجيه البصري</label>
                     <input
                       type="text"
                       value={scene.visualDirection || ''}
                       onChange={(e) => updateScene(idx, 'visualDirection', e.target.value)}
-                      className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-1.5 text-[11px] text-slate-300 focus:border-cyan-500 focus:outline-none"
+                      className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-1.5 text-[11px] text-slate-300 focus:border-studio-accent focus:outline-none"
                     />
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <select
-                      value={scene.visualType || 'hero-hook'}
-                      onChange={(e) => updateScene(idx, 'visualType', e.target.value)}
-                      className="flex-1 min-w-[140px] rounded-lg bg-[#06080C] border border-[#1E2738] px-2.5 py-1 text-[11px] text-slate-200 focus:border-cyan-500 focus:outline-none"
-                    >
-                      {VISUAL_TYPES.map((vt) => (
-                        <option key={vt.id} value={vt.id}>{vt.label}</option>
-                      ))}
-                    </select>
+                  <div className="flex flex-wrap items-end gap-2">
+                    <div className="flex-1 min-w-[140px]">
+                      <label className="block text-[11px] text-studio-secondary mb-1">نمط المشهد البصري</label>
+                      <select
+                        value={scene.visualType || 'hero-hook'}
+                        onChange={(e) => updateScene(idx, 'visualType', e.target.value)}
+                        className="w-full rounded-lg bg-studio-recessed border border-studio-border-subtle px-2.5 py-1.5 text-[11px] text-slate-200 focus:border-studio-accent focus:outline-none"
+                      >
+                        {VISUAL_TYPES.map((vt) => (
+                          <option key={vt.id} value={vt.id}>{vt.label}</option>
+                        ))}
+                      </select>
+                    </div>
                     <button
                       type="button"
                       onClick={() => handleGenerateSceneImg(idx)}
                       disabled={genImgIdx === idx}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#131924] hover:bg-slate-800 border border-[#1E2738] text-[11px] font-semibold text-cyan-300 disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-studio-s2 hover:bg-slate-800 border border-studio-border-subtle text-[11px] font-semibold text-cyan-300 disabled:opacity-50"
                     >
-                      <ImageIcon className="w-3 h-3" />
+                      <ImageIcon className="w-3.5 h-3.5" />
                       <span>{genImgIdx === idx ? 'جاري التوليد...' : scene.imageUrl ? 'تجديد الصورة' : 'توليد صورة'}</span>
                     </button>
                     {scene.imageUrl && (
@@ -481,17 +594,139 @@ export function PlanningStageView({ project, onSaveOutput }) {
                     )}
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           );
         })}
       </div>
+
+      {stageStatus === 'completed' && (
+        <StageNextStepBar
+          nextStageLabel="المخرج والأصول"
+          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'planning'}
+          onNext={onNextStage}
+          onApproveNext={onApproveNext}
+          busy={!!actionBusy}
+        />
+      )}
     </div>
   );
 }
 
-export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, onNotify }) {
+export function DirectorStageView({
+  project,
+  onRunStage,
+  onNextStage,
+  onApproveNext,
+  onGoToPlanning,
+  onOpenMediaLibrary,
+  actionBusy,
+}) {
+  const output = project.stages?.director?.output;
+  const stageStatus = project.stages?.director?.status;
+  const planningDone = project.stages?.planning?.status === 'completed';
+
+  if (stageStatus === 'running' && !output) {
+    return (
+      <StageRunningBanner
+        stageLabel="المخرج والأصول"
+        agentLabel="وكيل الإخراج"
+        latestLog={(project.logs || []).slice().reverse().find((l) => l.stage === 'director')}
+      />
+    );
+  }
+
+  if (!output) {
+    return (
+      <StageEmptyState
+        icon={Film}
+        title="لوحة المشاهد وربط الأصول البصرية (Storyboard)"
+        description="يربط وكيل الإخراج كل مشهد في السيناريو بالخامات المناسبة من مكتبة الخامات، أو يحدد القوالب المصممة والملفات الناقصة."
+        actionLabel="تشغيل مرحلة الإخراج"
+        onRun={onRunStage}
+        disabled={project.status === 'running' || !!actionBusy}
+        prerequisiteHint={!planningDone ? 'يُفضّل تشغيل مرحلة التخطيط أولاً لتوليد جدول المشاهد.' : null}
+        onGoToPrerequisite={onGoToPlanning}
+        prerequisiteLabel="الانتقال إلى التخطيط"
+      />
+    );
+  }
+
+  const shots = output.shots || [];
+
+  return (
+    <div className="space-y-4">
+      {output.missing_assets?.length > 0 && (
+        <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="font-bold mb-1">ملفات مطلوبة غير متوفرة في مكتبة الخامات:</div>
+            <ul className="list-disc pr-5 space-y-0.5">
+              {output.missing_assets.map((m, i) => (
+                <li key={i}>{m}</li>
+              ))}
+            </ul>
+          </div>
+          {onOpenMediaLibrary && (
+            <button
+              type="button"
+              onClick={onOpenMediaLibrary}
+              className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shrink-0"
+            >
+              رفع الملفات في مكتبة الخامات
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {shots.map((sh, i) => (
+          <div key={sh.id || i} className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 text-xs space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-white min-w-0">
+                <span className="w-6 h-6 rounded-lg bg-cyan-500/15 text-cyan-300 text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {i + 1}
+                </span>
+                <span className="truncate">{sh.title}</span>
+              </div>
+              <span className="font-mono text-cyan-400 shrink-0">{sh.startSec}s → {sh.endSec}s</span>
+            </div>
+            <div className="text-studio-secondary">
+              الأصل المستخدم:{' '}
+              <span className="text-slate-200 font-semibold">{sh.assetName || 'قالب نصي مصمم'}</span>{' '}
+              <span className="text-[11px] text-studio-muted">({sh.assetType})</span>
+            </div>
+            {sh.assetReason && <div className="text-[11px] text-studio-muted leading-relaxed">{sh.assetReason}</div>}
+          </div>
+        ))}
+      </div>
+
+      {stageStatus === 'completed' && (
+        <StageNextStepBar
+          nextStageLabel="الموشن جرافيك"
+          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'director'}
+          onNext={onNextStage}
+          onApproveNext={onApproveNext}
+          busy={!!actionBusy}
+        />
+      )}
+    </div>
+  );
+}
+
+export function MotionStageView({
+  project,
+  onUpdateProject,
+  onRegenerateMotion,
+  onNotify,
+  onRunStage,
+  onNextStage,
+  onApproveNext,
+  onGoToPlanning,
+  actionBusy,
+}) {
   const output = project.stages.motion.output;
+  const stageStatus = project.stages?.motion?.status;
+  const planningDone = project.stages?.planning?.status === 'completed';
   const plan = project.stages.planning.output;
   const iframeRef = useRef(null);
   const audioRef = useRef(null);
@@ -553,11 +788,29 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
     }
   }, [panelTab, project.id, output]);
 
+  if (stageStatus === 'running' && !output) {
+    return (
+      <StageRunningBanner
+        stageLabel="الموشن جرافيك"
+        agentLabel="وكيل الموشن"
+        latestLog={(project.logs || []).slice().reverse().find((l) => l.stage === 'motion')}
+      />
+    );
+  }
+
   if (!output) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#1E2738] bg-[#0C1018]/60 p-12 text-center text-sm text-slate-400">
-        سيقوم وكيل الموشن جرافيك ببناء مشاهد HTML/CSS/JS متحركة بالكامل مع كابشن متزامن.
-      </div>
+      <StageEmptyState
+        icon={Clapperboard}
+        title="توليد مشاهد الموشن جرافيك البرمجية"
+        description="سيقوم وكيل الموشن جرافيك ببناء مشاهد متحركة متزامنة مع السيناريو وهوية البراند مع معاينة حية وتعديل فوري."
+        actionLabel="تشغيل مرحلة الموشن"
+        onRun={onRunStage}
+        disabled={project.status === 'running' || !!actionBusy}
+        prerequisiteHint={!planningDone ? 'يُفضّل تشغيل مرحلة التخطيط أولاً لتوليد المشاهد.' : null}
+        onGoToPrerequisite={onGoToPlanning}
+        prerequisiteLabel="الانتقال إلى التخطيط"
+      />
     );
   }
 
@@ -608,12 +861,13 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Studio Monitor */}
-      <div className="lg:col-span-7 flex flex-col items-center rounded-2xl studio-grid-bg border border-[#1E2738] p-5">
+      <div className="lg:col-span-7 flex flex-col items-center rounded-2xl studio-grid-bg border border-studio-border-subtle p-5">
         <div className="w-full flex items-center justify-between mb-3 gap-2 flex-wrap">
           <div className="flex items-center gap-2">
-            <span className="text-[11px] font-mono text-slate-400">
+            <span className="text-[11px] font-mono text-studio-secondary">
               MONITOR • {output.resolution} • {output.fps} FPS
             </span>
             {audioUrl && (
@@ -625,18 +879,18 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
           </div>
           <div className="flex items-center gap-2">
             {project.format === 'both' && output.youtubePreviewUrl && (
-              <div className="flex bg-[#0C1018] rounded-lg p-0.5 border border-[#1E2738] text-[10px] font-bold">
+              <div className="flex bg-studio-s1 rounded-lg p-0.5 border border-studio-border-subtle text-[10px] font-bold">
                 <button
                   type="button"
                   onClick={() => setPreviewMode('reels')}
-                  className={`px-2 py-0.5 rounded ${previewMode === 'reels' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'}`}
+                  className={`px-2 py-0.5 rounded ${previewMode === 'reels' ? 'bg-cyan-500 text-slate-950' : 'text-studio-secondary'}`}
                 >
                   9:16
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewMode('youtube')}
-                  className={`px-2 py-0.5 rounded ${previewMode === 'youtube' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'}`}
+                  className={`px-2 py-0.5 rounded ${previewMode === 'youtube' ? 'bg-cyan-500 text-slate-950' : 'text-studio-secondary'}`}
                 >
                   16:9
                 </button>
@@ -648,7 +902,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
               className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${
                 showSafeZone
                   ? 'bg-amber-500/20 border-amber-500/50 text-amber-300'
-                  : 'bg-[#0C1018] border-[#1E2738] text-slate-400 hover:text-white'
+                  : 'bg-studio-s1 border-studio-border-subtle text-studio-secondary hover:text-white'
               }`}
               title="إظهار مناطق الأمان لمنصات Reels و TikTok"
             >
@@ -659,7 +913,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
               href={isYoutube && output.youtubePreviewUrl ? output.youtubePreviewUrl : output.previewUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0C1018] border border-[#1E2738] text-[11px] text-slate-300 hover:text-white"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-studio-s1 border border-studio-border-subtle text-[11px] text-slate-300 hover:text-white"
             >
               <ExternalLink className="w-3.5 h-3.5 text-cyan-400" />
               <span>ملء الشاشة</span>
@@ -707,18 +961,18 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
         </div>
 
         {/* Timeline Scrubber */}
-        <div className="w-full mt-4 rounded-xl bg-[#0C1018] border border-[#1E2738] p-3">
+        <div className="w-full mt-4 rounded-xl bg-studio-s1 border border-studio-border-subtle p-3">
           <div className="flex items-center gap-3">
             <button
               onClick={togglePlay}
-              className="p-2 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 transition"
+              className="p-2 rounded-lg bg-studio-accent hover:bg-studio-accent-hover text-studio-on-accent transition"
               title={playing ? 'إيقاف' : 'تشغيل'}
             >
               {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
             </button>
             <button
               onClick={() => seekTo(0)}
-              className="p-2 rounded-lg bg-[#131924] hover:bg-slate-800 text-slate-300 border border-[#1E2738]"
+              className="p-2 rounded-lg bg-studio-s2 hover:bg-slate-800 text-slate-300 border border-studio-border-subtle"
               title="العودة للبداية"
             >
               <RotateCcw className="w-4 h-4" />
@@ -727,7 +981,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
               <button
                 type="button"
                 onClick={toggleMute}
-                className="p-2 rounded-lg bg-[#131924] hover:bg-slate-800 text-slate-300 border border-[#1E2738]"
+                className="p-2 rounded-lg bg-studio-s2 hover:bg-slate-800 text-slate-300 border border-studio-border-subtle"
                 title={muted ? 'تشغيل الصوت' : 'كتم الصوت'}
               >
                 {muted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-cyan-400" />}
@@ -746,12 +1000,39 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
               {formatTimecode(scrubTime)} / {formatTimecode(totalDuration)}
             </span>
           </div>
+
+          {/* Direct Manipulation: Clickable Scene Jump Markers */}
+          {(plan?.scenes || []).length > 0 && (
+            <div className="mt-2.5 pt-2.5 border-t border-studio-border-subtle/70 flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] text-studio-muted ml-1">قفز سريع للمشاهد:</span>
+              {plan.scenes.map((sc, i) => {
+                const start = Number(sc.startSec) || 0;
+                const end = Number(sc.endSec) || start + 5;
+                const isCurrent = scrubTime >= start && scrubTime < end;
+                return (
+                  <button
+                    key={sc.id || i}
+                    type="button"
+                    onClick={() => seekTo(start)}
+                    title={`الانتقال إلى ${sc.title} (${start}s)`}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-mono transition cursor-pointer ${
+                      isCurrent
+                        ? 'bg-cyan-500 text-slate-950 font-bold'
+                        : 'bg-studio-s2 hover:bg-slate-800 text-slate-300 border border-studio-border-subtle'
+                    }`}
+                  >
+                    {i + 1}. {start}s
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Right Control Panel: Scenes | Style | Code */}
-      <div className="lg:col-span-5 rounded-2xl bg-[#0C1018] border border-[#1E2738] overflow-hidden">
-        <div className="flex border-b border-[#1E2738] bg-[#06080C]/60 p-1.5 gap-1">
+      <div className="lg:col-span-5 rounded-2xl bg-studio-s1 border border-studio-border-subtle overflow-hidden">
+        <div className="flex border-b border-studio-border-subtle bg-studio-recessed/60 p-1.5 gap-1">
           {[
             { id: 'scenes', label: 'المشاهد', icon: ListChecks },
             { id: 'style', label: 'نمط الموشن', icon: Sliders },
@@ -765,7 +1046,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
                 type="button"
                 onClick={() => setPanelTab(t.id)}
                 className={`flex-1 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold transition ${
-                  active ? 'bg-[#131924] text-cyan-300 border border-cyan-500/40' : 'text-slate-400 hover:text-white'
+                  active ? 'bg-studio-s2 text-cyan-300 border border-cyan-500/40' : 'text-studio-secondary hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -782,7 +1063,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
                 <button
                   key={s.id}
                   onClick={() => seekTo(s.startSec + 0.1)}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#06080C] hover:bg-[#131924] border border-[#1E2738] text-right transition"
+                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-studio-recessed hover:bg-studio-s2 border border-studio-border-subtle text-right transition"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span className="w-5 h-5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-bold flex items-center justify-center shrink-0">
@@ -790,7 +1071,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
                     </span>
                     <div className="min-w-0">
                       <div className="text-xs font-semibold text-slate-200 truncate">{s.title}</div>
-                      <div className="text-[11px] text-slate-500 truncate">{s.onScreenText}</div>
+                      <div className="text-[11px] text-studio-muted truncate">{s.onScreenText}</div>
                     </div>
                   </div>
                   <span className="font-mono text-[11px] text-cyan-400 shrink-0">
@@ -814,7 +1095,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
                       className={`p-3 rounded-xl border text-right transition ${
                         motionSettings.theme === th.id
                           ? 'bg-cyan-500/15 border-cyan-500 text-cyan-200'
-                          : 'bg-[#06080C] border-[#1E2738] text-slate-300 hover:border-slate-600'
+                          : 'bg-studio-recessed border-studio-border-subtle text-slate-300 hover:border-slate-600'
                       }`}
                     >
                       <div className="text-xs font-bold">{th.label}</div>
@@ -839,7 +1120,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
                       className={`py-2 rounded-xl border text-xs font-bold ${
                         motionSettings.animationSpeed === sp.id
                           ? 'bg-cyan-500/15 border-cyan-500 text-cyan-200'
-                          : 'bg-[#06080C] border-[#1E2738] text-slate-400'
+                          : 'bg-studio-recessed border-studio-border-subtle text-studio-secondary'
                       }`}
                     >
                       {sp.label}
@@ -849,7 +1130,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
               </div>
 
               <div className="grid grid-cols-2 gap-2">
-                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#06080C] border border-[#1E2738] cursor-pointer">
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-studio-recessed border border-studio-border-subtle cursor-pointer">
                   <span className="text-xs text-slate-300">شريط التقدم</span>
                   <input
                     type="checkbox"
@@ -860,7 +1141,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
                     className="accent-cyan-500 w-4 h-4"
                   />
                 </label>
-                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#06080C] border border-[#1E2738] cursor-pointer">
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-studio-recessed border border-studio-border-subtle cursor-pointer">
                   <span className="text-xs text-slate-300">شارة المشهد</span>
                   <input
                     type="checkbox"
@@ -876,7 +1157,7 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
               <button
                 type="button"
                 onClick={handleSaveMotionStyle}
-                className="w-full py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold inline-flex items-center justify-center gap-2"
+                className="w-full py-2.5 rounded-xl bg-studio-accent hover:bg-studio-accent-hover text-studio-on-accent text-xs font-bold inline-flex items-center justify-center gap-2"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>حفظ وتحديث الموشن جرافيك</span>
@@ -887,12 +1168,12 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
           {panelTab === 'code' && (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono text-slate-400">projects/motion/{project.id}/index.html</span>
+                <span className="text-[11px] font-mono text-studio-secondary">projects/motion/{project.id}/index.html</span>
                 <button
                   type="button"
                   onClick={handleSaveCode}
                   disabled={savingCode || loadingCode}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-accent hover:bg-studio-accent-hover text-studio-on-accent text-xs font-bold disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{savingCode ? 'جاري الحفظ...' : 'حفظ وتحديث المعاينة'}</span>
@@ -903,18 +1184,42 @@ export function MotionStageView({ project, onUpdateProject, onRegenerateMotion, 
                 dir="ltr"
                 value={loadingCode ? 'Loading...' : code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] p-3 font-mono text-[11px] text-cyan-100 focus:border-cyan-500 focus:outline-none"
+                className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle p-3 font-mono text-[11px] text-cyan-100 focus:border-studio-accent focus:outline-none"
               />
             </div>
           )}
         </div>
       </div>
     </div>
+
+    {stageStatus === 'completed' && (
+      <StageNextStepBar
+        nextStageLabel="المونتاج والترجمة"
+        isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'motion'}
+        onNext={onNextStage}
+        onApproveNext={onApproveNext}
+        busy={!!actionBusy}
+      />
+    )}
+  </div>
   );
 }
 
-export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateProject, onRegenerateMontage }) {
+export function MontageStageView({
+  project,
+  assets = [],
+  onSaveOutput,
+  onUpdateProject,
+  onRegenerateMontage,
+  onRunStage,
+  onNextStage,
+  onApproveNext,
+  onGoToPlanning,
+  actionBusy,
+}) {
   const output = project.stages.montage.output;
+  const stageStatus = project.stages?.montage?.status;
+  const planningDone = project.stages?.planning?.status === 'completed';
   const [srtText, setSrtText] = useState(output?.srtContent || '');
   const [cues, setCues] = useState(() => parseSrtToCues(output?.srtContent || ''));
   const [cutPlan, setCutPlan] = useState(output?.cutPlan || []);
@@ -928,11 +1233,29 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
     setCutPlan(output?.cutPlan || []);
   }, [output]);
 
+  if (stageStatus === 'running' && !output) {
+    return (
+      <StageRunningBanner
+        stageLabel="المونتاج والترجمة"
+        agentLabel="وكيل المونتاج"
+        latestLog={(project.logs || []).slice().reverse().find((l) => l.stage === 'montage')}
+      />
+    );
+  }
+
   if (!output) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#1E2738] bg-[#0C1018]/60 p-12 text-center text-sm text-slate-400">
-        سيقوم وكيل المونتاج بتوليد التعليق الصوتي العربي وملف الترجمة المتزامنة (SRT) وجدول تقطيع الكليبات.
-      </div>
+      <StageEmptyState
+        icon={Captions}
+        title="توليد التعليق الصوتي والترجمة المتزامنة"
+        description="سيقوم وكيل المونتاج بتوليد التعليق الصوتي العربي وملف الترجمة المتزامنة (SRT) وجدول تقطيع الكليبات مع الموسيقى الخلفية."
+        actionLabel="تشغيل مرحلة المونتاج"
+        onRun={onRunStage}
+        disabled={project.status === 'running' || !!actionBusy}
+        prerequisiteHint={!planningDone ? 'يُفضّل تشغيل مرحلة التخطيط أولاً لتوليد النص المنطوق.' : null}
+        onGoToPrerequisite={onGoToPlanning}
+        prerequisiteLabel="الانتقال إلى التخطيط"
+      />
     );
   }
 
@@ -1008,15 +1331,15 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
     <div className="space-y-4">
       {/* Multi-Track Alignment Strip */}
       {planScenes.length > 0 && (
-        <div className="rounded-2xl bg-[#0C1018] border border-[#1E2738] p-3.5 space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+        <div className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-3.5 space-y-2">
+          <div className="flex items-center justify-between text-[11px] font-mono text-studio-secondary">
             <span>TIMELINE TRACKS</span>
             <span>{formatTimecode(totalDur)}</span>
           </div>
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
-              <span className="w-16 text-[10px] font-bold text-slate-400 shrink-0">المشاهد</span>
-              <div className="flex-1 h-5 rounded-lg bg-[#06080C] border border-[#1E2738] p-0.5 flex gap-0.5">
+              <span className="w-16 text-[10px] font-bold text-studio-secondary shrink-0">المشاهد</span>
+              <div className="flex-1 h-5 rounded-lg bg-studio-recessed border border-studio-border-subtle p-0.5 flex gap-0.5">
                 {planScenes.map((s, i) => {
                   const pct = Math.max(4, (((Number(s.endSec) || 0) - (Number(s.startSec) || 0)) / totalDur) * 100);
                   return (
@@ -1033,8 +1356,8 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <span className="w-16 text-[10px] font-bold text-slate-400 shrink-0">الترجمة</span>
-              <div className="flex-1 h-4 rounded-lg bg-[#06080C] border border-[#1E2738] p-0.5 flex gap-0.5">
+              <span className="w-16 text-[10px] font-bold text-studio-secondary shrink-0">الترجمة</span>
+              <div className="flex-1 h-4 rounded-lg bg-studio-recessed border border-studio-border-subtle p-0.5 flex gap-0.5">
                 {cues.map((c, i) => (
                   <div
                     key={i}
@@ -1049,7 +1372,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
         </div>
       )}
       {/* Voiceover Studio & Quick Voice Re-gen */}
-      <div className="rounded-2xl bg-[#0C1018] border border-[#1E2738] p-4 space-y-3">
+      <div className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 space-y-3">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 shrink-0">
@@ -1057,7 +1380,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
             </div>
             <div>
               <div className="text-xs font-bold text-white">استوديو التعليق الصوتي (Neural TTS)</div>
-              <div className="text-[11px] text-slate-400">
+              <div className="text-[11px] text-studio-secondary">
                 {output.voiceUrl ? 'تم توليد الصوت ومزامنته مع الترجمة والمشاهد' : 'لم يتم توليد ملف صوتي (أو تم استخدام صوت خارجي)'}
               </div>
             </div>
@@ -1067,7 +1390,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
             <select
               value={project.ttsVoice || 'Sulafat'}
               onChange={(e) => onUpdateProject?.({ ttsVoice: e.target.value })}
-              className="rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-1.5 text-xs text-white"
+              className="rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-1.5 text-xs text-white"
             >
               {TTS_VOICES.map((v) => (
                 <option key={v.id} value={v.id}>{v.label}</option>
@@ -1076,7 +1399,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
             <select
               value={project.ttsRate || '+0%'}
               onChange={(e) => onUpdateProject?.({ ttsRate: e.target.value })}
-              className="rounded-xl bg-[#06080C] border border-[#1E2738] px-2.5 py-1.5 text-xs text-white"
+              className="rounded-xl bg-studio-recessed border border-studio-border-subtle px-2.5 py-1.5 text-xs text-white"
             >
               {TTS_RATES.map((r) => (
                 <option key={r.id} value={r.id}>{r.label}</option>
@@ -1089,7 +1412,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
                   audioSettings: { ...(project.audioSettings || {}), bgmPreset: e.target.value },
                 })
               }
-              className="rounded-xl bg-[#06080C] border border-[#1E2738] px-2.5 py-1.5 text-xs text-cyan-200"
+              className="rounded-xl bg-studio-recessed border border-studio-border-subtle px-2.5 py-1.5 text-xs text-cyan-200"
               title="الموسيقى الخلفية"
             >
               {BGM_PRESETS.map((b) => (
@@ -1106,14 +1429,14 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
                 })
               }
               placeholder="ملف موسيقى من raw/ (مثال: bgm.mp3)"
-              className="w-48 rounded-xl bg-[#06080C] border border-[#1E2738] px-2.5 py-1.5 text-xs text-white font-mono placeholder:text-slate-500"
+              className="w-48 rounded-xl bg-studio-recessed border border-studio-border-subtle px-2.5 py-1.5 text-xs text-white font-mono placeholder:text-studio-muted"
               title="اسم ملف الموسيقى المرخصة داخل مجلد raw/"
             />
             {onRegenerateMontage && (
               <button
                 type="button"
                 onClick={onRegenerateMontage}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#131924] hover:bg-slate-800 border border-[#1E2738] text-xs font-bold text-cyan-300"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-studio-s2 hover:bg-slate-800 border border-studio-border-subtle text-xs font-bold text-cyan-300"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>إعادة توليد الصوت والترجمة</span>
@@ -1123,7 +1446,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
         </div>
 
         {(output.audioUrl || output.voiceUrl) && (
-          <div className="flex items-center gap-3 pt-2 border-t border-[#1E2738]">
+          <div className="flex items-center gap-3 pt-2 border-t border-studio-border-subtle">
             <audio
               controls
               src={`${output.audioUrl || output.voiceUrl}?t=${encodeURIComponent(project.stages.montage.updatedAt || '')}`}
@@ -1132,7 +1455,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
             <a
               href={output.audioUrl || output.voiceUrl}
               download
-              className="p-2 rounded-xl bg-[#131924] hover:bg-slate-800 border border-[#1E2738] text-cyan-400 shrink-0"
+              className="p-2 rounded-xl bg-studio-s2 hover:bg-slate-800 border border-studio-border-subtle text-cyan-400 shrink-0"
               title="تحميل الصوت"
             >
               <Download className="w-4 h-4" />
@@ -1143,39 +1466,39 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Subtitle Editor */}
-        <div className="lg:col-span-7 rounded-2xl bg-[#0C1018] border border-[#1E2738] p-4 flex flex-col">
+        <div className="lg:col-span-7 rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h4 className="text-sm font-bold text-white">محرر الترجمة المتزامنة (subs.srt)</h4>
-              <p className="text-[11px] text-slate-400">{cues.length} سطر ترجمة</p>
+              <p className="text-[11px] text-studio-secondary">{cues.length} سطر ترجمة</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {editorMode === 'visual' && cues.length > 0 && (
-                <div className="flex items-center gap-1 bg-[#06080C] border border-[#1E2738] rounded-lg px-2 py-1 text-[10px]">
-                  <span className="text-slate-400">إزاحة الكل:</span>
+                <div className="flex items-center gap-1 bg-studio-recessed border border-studio-border-subtle rounded-lg px-2 py-1 text-[10px]">
+                  <span className="text-studio-secondary">إزاحة الكل:</span>
                   <button
                     type="button"
                     onClick={() => shiftAllCues(-0.5)}
-                    className="px-1.5 py-0.5 rounded bg-[#131924] text-slate-300 hover:text-white font-mono"
+                    className="px-1.5 py-0.5 rounded bg-studio-s2 text-slate-300 hover:text-white font-mono"
                   >
                     -0.5s
                   </button>
                   <button
                     type="button"
                     onClick={() => shiftAllCues(0.5)}
-                    className="px-1.5 py-0.5 rounded bg-[#131924] text-slate-300 hover:text-white font-mono"
+                    className="px-1.5 py-0.5 rounded bg-studio-s2 text-slate-300 hover:text-white font-mono"
                   >
                     +0.5s
                   </button>
                 </div>
               )}
 
-              <div className="flex bg-[#06080C] rounded-lg p-0.5 border border-[#1E2738]">
+              <div className="flex bg-studio-recessed rounded-lg p-0.5 border border-studio-border-subtle">
                 <button
                   type="button"
                   onClick={() => switchMode('visual')}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold ${
-                    editorMode === 'visual' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'
+                    editorMode === 'visual' ? 'bg-cyan-500 text-slate-950' : 'text-studio-secondary'
                   }`}
                 >
                   <ListChecks className="w-3 h-3" />
@@ -1185,7 +1508,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
                   type="button"
                   onClick={() => switchMode('raw')}
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-bold ${
-                    editorMode === 'raw' ? 'bg-cyan-500 text-slate-950' : 'text-slate-400'
+                    editorMode === 'raw' ? 'bg-cyan-500 text-slate-950' : 'text-studio-secondary'
                   }`}
                 >
                   <FileCode2 className="w-3 h-3" />
@@ -1196,14 +1519,14 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
                 type="button"
                 onClick={downloadSrt}
                 title="تحميل ملف الترجمة SRT"
-                className="p-1.5 rounded-xl bg-[#131924] hover:bg-slate-800 border border-[#1E2738] text-cyan-400"
+                className="p-1.5 rounded-xl bg-studio-s2 hover:bg-slate-800 border border-studio-border-subtle text-cyan-400"
               >
                 <Download className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
                 onClick={handleSave}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-studio-accent hover:bg-studio-accent-hover text-studio-on-accent text-xs font-bold"
               >
                 <Save className="w-3.5 h-3.5" />
                 <span>{saved ? 'تم الحفظ ✓' : 'حفظ التعديلات'}</span>
@@ -1214,28 +1537,28 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
           {editorMode === 'visual' ? (
             <div className="space-y-2 max-h-[380px] overflow-y-auto pr-1">
               {cues.map((c, idx) => (
-                <div key={idx} className="rounded-xl bg-[#06080C] border border-[#1E2738] p-2.5 space-y-2">
+                <div key={idx} className="rounded-xl bg-studio-recessed border border-studio-border-subtle p-2.5 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-1.5 font-mono text-[11px]" dir="ltr">
-                      <span className="text-slate-500">#{idx + 1}</span>
+                      <span className="text-studio-muted">#{idx + 1}</span>
                       <input
                         type="text"
                         value={c.start}
                         onChange={(e) => updateCue(idx, 'start', e.target.value)}
-                        className="w-28 bg-[#131924] border border-[#1E2738] rounded px-1.5 py-0.5 text-cyan-300 text-center"
+                        className="w-28 bg-studio-s2 border border-studio-border-subtle rounded px-1.5 py-0.5 text-cyan-300 text-center"
                       />
-                      <span className="text-slate-600">→</span>
+                      <span className="text-studio-muted">→</span>
                       <input
                         type="text"
                         value={c.end}
                         onChange={(e) => updateCue(idx, 'end', e.target.value)}
-                        className="w-28 bg-[#131924] border border-[#1E2738] rounded px-1.5 py-0.5 text-cyan-300 text-center"
+                        className="w-28 bg-studio-s2 border border-studio-border-subtle rounded px-1.5 py-0.5 text-cyan-300 text-center"
                       />
                     </div>
                     <button
                       type="button"
                       onClick={() => deleteCue(idx)}
-                      className="p-1 text-slate-500 hover:text-rose-400"
+                      className="p-1 text-studio-muted hover:text-rose-400"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1244,14 +1567,14 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
                     type="text"
                     value={c.text}
                     onChange={(e) => updateCue(idx, 'text', e.target.value)}
-                    className="w-full rounded-lg bg-[#131924] border border-[#1E2738] px-2.5 py-1.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
+                    className="w-full rounded-lg bg-studio-s2 border border-studio-border-subtle px-2.5 py-1.5 text-xs text-white focus:border-studio-accent focus:outline-none"
                   />
                 </div>
               ))}
               <button
                 type="button"
                 onClick={addCue}
-                className="w-full py-2 rounded-xl border border-dashed border-[#1E2738] hover:border-cyan-500/50 text-xs text-slate-400 hover:text-cyan-300 flex items-center justify-center gap-1"
+                className="w-full py-2 rounded-xl border border-dashed border-studio-border-subtle hover:border-cyan-500/50 text-xs text-studio-secondary hover:text-cyan-300 flex items-center justify-center gap-1"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>إضافة سطر ترجمة</span>
@@ -1263,22 +1586,22 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
               dir="ltr"
               value={srtText}
               onChange={(e) => setSrtText(e.target.value)}
-              className="w-full flex-1 rounded-xl bg-[#06080C] border border-[#1E2738] p-3 font-mono text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+              className="w-full flex-1 rounded-xl bg-studio-recessed border border-studio-border-subtle p-3 font-mono text-xs text-slate-200 focus:border-studio-accent focus:outline-none"
             />
           )}
         </div>
 
         {/* Cut Plan Editor */}
-        <div className="lg:col-span-5 rounded-2xl bg-[#0C1018] border border-[#1E2738] p-4 space-y-3">
+        <div className="lg:col-span-5 rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 space-y-3">
           <div>
             <h4 className="text-sm font-bold text-white">جدول التقطيع والمصادر (Cut Plan)</h4>
-            <p className="text-[11px] text-slate-400">اختر مصدر الفيديو لكل مشهد ثم اضغط «حفظ التعديلات»</p>
+            <p className="text-[11px] text-studio-secondary">اختر مصدر الفيديو لكل مشهد ثم اضغط «حفظ التعديلات»</p>
           </div>
           <div className="space-y-2 max-h-[380px] overflow-y-auto">
             {cutPlan.map((item, idx) => (
               <div
                 key={item.sceneId || idx}
-                className="rounded-xl bg-[#06080C] border border-[#1E2738] p-3 space-y-2"
+                className="rounded-xl bg-studio-recessed border border-studio-border-subtle p-3 space-y-2"
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-bold text-slate-200">{item.sceneTitle}</span>
@@ -1289,7 +1612,7 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
                 <select
                   value={item.sourceClip}
                   onChange={(e) => updateCutClip(idx, e.target.value)}
-                  className="w-full rounded-lg bg-[#131924] border border-[#1E2738] px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:border-cyan-500 focus:outline-none"
+                  className="w-full rounded-lg bg-studio-s2 border border-studio-border-subtle px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:border-studio-accent focus:outline-none"
                 >
                   <option value="motion-canvas">motion-canvas (الموشن البرمجي)</option>
                   {videoClips.map((v) => (
@@ -1303,12 +1626,32 @@ export function MontageStageView({ project, assets = [], onSaveOutput, onUpdateP
           </div>
         </div>
       </div>
+
+      {stageStatus === 'completed' && (
+        <StageNextStepBar
+          nextStageLabel="الأغلفة والهوية"
+          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'montage'}
+          onNext={onNextStage}
+          onApproveNext={onApproveNext}
+          busy={!!actionBusy}
+        />
+      )}
     </div>
   );
 }
 
-export function CoversStageView({ project, onSelectCover, onRegenerateCovers, onUpdateProject }) {
+export function CoversStageView({
+  project,
+  onSelectCover,
+  onRegenerateCovers,
+  onUpdateProject,
+  onRunStage,
+  onNextStage,
+  onApproveNext,
+  actionBusy,
+}) {
   const output = project.stages.covers.output;
+  const stageStatus = project.stages?.covers?.status;
   const [ov, setOv] = useState(
     project.coverOverrides || {
       headline: '',
@@ -1332,11 +1675,26 @@ export function CoversStageView({ project, onSelectCover, onRegenerateCovers, on
     );
   }, [project.id, project.coverOverrides]);
 
+  if (stageStatus === 'running' && !output) {
+    return (
+      <StageRunningBanner
+        stageLabel="الأغلفة والهوية"
+        agentLabel="وكيل الأغلفة"
+        latestLog={(project.logs || []).slice().reverse().find((l) => l.stage === 'covers')}
+      />
+    );
+  }
+
   if (!output) {
     return (
-      <div className="rounded-2xl border border-dashed border-[#1E2738] bg-[#0C1018]/60 p-12 text-center text-sm text-slate-400">
-        سيقوم وكيل الأغلفة بتصميم 3 بدائل أغلفة مختلفة متوافقة مع ألوان وخطوط البراند.
-      </div>
+      <StageEmptyState
+        icon={ImageIcon}
+        title="تصميم بدائل الأغلفة المتوافقة مع الهوية"
+        description="سيقوم وكيل الأغلفة بتصميم 3 بدائل أغلفة مختلفة متوافقة مع ألوان وخطوط البراند لتختار الأنسب للنشر."
+        actionLabel="تشغيل مرحلة الأغلفة"
+        onRun={onRunStage}
+        disabled={project.status === 'running' || !!actionBusy}
+      />
     );
   }
 
@@ -1353,7 +1711,7 @@ export function CoversStageView({ project, onSelectCover, onRegenerateCovers, on
   return (
     <div className="space-y-4">
       {/* Cover Content Customizer */}
-      <div className="rounded-2xl bg-[#0C1018] border border-[#1E2738] p-4 space-y-3">
+      <div className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Wand2 className="w-4 h-4 text-cyan-400" />
@@ -1363,7 +1721,7 @@ export function CoversStageView({ project, onSelectCover, onRegenerateCovers, on
             type="button"
             onClick={handleApplyCoverText}
             disabled={saving}
-            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-studio-accent hover:bg-studio-accent-hover text-studio-on-accent text-xs font-bold disabled:opacity-50"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>{saving ? 'جاري التحديث...' : 'حفظ وتحديث الأغلفة'}</span>
@@ -1372,44 +1730,44 @@ export function CoversStageView({ project, onSelectCover, onRegenerateCovers, on
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">العنوان الرئيسي على الغلاف</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">العنوان الرئيسي على الغلاف</label>
             <input
               type="text"
               value={ov.headline || ''}
               onChange={(e) => setOv({ ...ov, headline: e.target.value })}
               placeholder={project.title}
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-1.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-1.5 text-xs text-white focus:border-studio-accent focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">العنوان الفرعي</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">العنوان الفرعي</label>
             <input
               type="text"
               value={ov.subheadline || ''}
               onChange={(e) => setOv({ ...ov, subheadline: e.target.value })}
               placeholder="وصف مختصر جاذب..."
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-1.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-1.5 text-xs text-white focus:border-studio-accent focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">الشارة (Badge)</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">الشارة (Badge)</label>
             <input
               type="text"
               value={ov.badge || ''}
               onChange={(e) => setOv({ ...ov, badge: e.target.value })}
               placeholder="مثال: دليل عملي"
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-1.5 text-xs text-white focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-1.5 text-xs text-white focus:border-studio-accent focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">الرقم البارز (بديل 3)</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">الرقم البارز (بديل 3)</label>
             <input
               type="text"
               dir="ltr"
               value={ov.metricValue || ''}
               onChange={(e) => setOv({ ...ov, metricValue: e.target.value })}
               placeholder="10X"
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-1.5 text-xs font-mono text-cyan-300 focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-1.5 text-xs font-mono text-cyan-300 focus:border-studio-accent focus:outline-none"
             />
           </div>
         </div>
@@ -1424,10 +1782,10 @@ export function CoversStageView({ project, onSelectCover, onRegenerateCovers, on
               className={`rounded-2xl border overflow-hidden transition flex flex-col ${
                 selected
                   ? 'border-cyan-500 bg-cyan-500/10 shadow-lg shadow-cyan-500/10'
-                  : 'border-[#1E2738] bg-[#0C1018]'
+                  : 'border-studio-border-subtle bg-studio-s1'
               }`}
             >
-              <div className="aspect-video bg-[#06080C] relative">
+              <div className="aspect-video bg-studio-recessed relative">
                 <iframe
                   sandbox="allow-scripts"
                   src={`${variant.url}?t=${encodeURIComponent(project.stages.covers.updatedAt || '')}`}
@@ -1462,7 +1820,7 @@ export function CoversStageView({ project, onSelectCover, onRegenerateCovers, on
                   className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 transition ${
                     selected
                       ? 'bg-cyan-500 text-slate-950'
-                      : 'bg-[#131924] hover:bg-slate-800 text-slate-200 border border-[#1E2738]'
+                      : 'bg-studio-s2 hover:bg-slate-800 text-slate-200 border border-studio-border-subtle'
                   }`}
                 >
                   {selected && <CheckCircle2 className="w-3.5 h-3.5" />}
@@ -1473,6 +1831,16 @@ export function CoversStageView({ project, onSelectCover, onRegenerateCovers, on
           );
         })}
       </div>
+
+      {stageStatus === 'completed' && (
+        <StageNextStepBar
+          nextStageLabel="التصدير النهائي"
+          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'covers'}
+          onNext={onNextStage}
+          onApproveNext={onApproveNext}
+          busy={!!actionBusy}
+        />
+      )}
     </div>
   );
 }
@@ -1512,31 +1880,39 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
   return (
     <div className="space-y-4">
       {/* Export Control Bar */}
-      <div className="rounded-2xl bg-[#0C1018] border border-[#1E2738] p-4 space-y-4">
+      <div className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h4 className="text-sm font-bold text-white">مركز التصدير والتسليم النهائي</h4>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-studio-secondary">
               اضبط صيغة التصدير ومعدل الإطارات والترجمة ثم أصدر النسخ النهائية عبر FFmpeg
             </p>
           </div>
           <button
             onClick={handleExportWithSettings}
             disabled={isExporting}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-bold transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-studio-accent hover:bg-studio-accent-hover text-studio-on-accent text-xs font-bold transition disabled:opacity-50"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>{isExporting ? 'جاري التصدير...' : output ? 'إعادة التصدير بالإعدادات' : 'بدء التصدير النهائي'}</span>
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-[#1E2738]">
+        {isExporting && (
+          <StageRunningBanner
+            stageLabel="التصدير النهائي"
+            agentLabel="وكيل التصدير"
+            latestLog={(project.logs || []).slice().reverse().find((l) => l.stage === 'export')}
+          />
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-studio-border-subtle">
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1.5">صيغ التصدير</label>
+            <label className="block text-[11px] text-studio-secondary mb-1.5">صيغ التصدير</label>
             <select
               value={format}
               onChange={(e) => setFormat(e.target.value)}
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-2 text-xs text-white"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-2 text-xs text-white"
             >
               {FORMAT_OPTIONS.map((f) => (
                 <option key={f.id} value={f.id}>{f.label} ({f.sub})</option>
@@ -1545,7 +1921,7 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
           </div>
 
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1.5">معدل الإطارات</label>
+            <label className="block text-[11px] text-studio-secondary mb-1.5">معدل الإطارات</label>
             <div className="grid grid-cols-2 gap-1.5">
               {FPS_OPTIONS.map((f) => (
                 <button
@@ -1555,7 +1931,7 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
                   className={`py-2 rounded-xl border font-mono text-xs font-bold ${
                     fps === f
                       ? 'bg-cyan-500/15 border-cyan-500 text-cyan-200'
-                      : 'bg-[#06080C] border-[#1E2738] text-slate-400'
+                      : 'bg-studio-recessed border-studio-border-subtle text-studio-secondary'
                   }`}
                 >
                   {f} FPS
@@ -1565,7 +1941,7 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
           </div>
 
           <div className="flex items-end">
-            <label className="w-full flex items-center justify-between p-2.5 rounded-xl bg-[#06080C] border border-[#1E2738] cursor-pointer">
+            <label className="w-full flex items-center justify-between p-2.5 rounded-xl bg-studio-recessed border border-studio-border-subtle cursor-pointer">
               <span className="text-xs text-slate-300">حرق الترجمة (Burn-in)</span>
               <input
                 type="checkbox"
@@ -1579,14 +1955,14 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
       </div>
 
       {!output ? (
-        <div className="rounded-2xl border border-dashed border-[#1E2738] bg-[#0C1018]/60 p-12 text-center text-sm text-slate-400">
+        <div className="rounded-2xl border border-dashed border-studio-border-subtle bg-studio-s1/60 p-12 text-center text-sm text-studio-secondary">
           اضغط على <strong className="text-cyan-400">بدء التصدير النهائي</strong> ليقوم Remotion + FFmpeg بتصدير النسخ النهائية وحزمة المونتاج (الصوت + اللقطات + الترجمة) في مجلد{' '}
           <code className="text-cyan-400">exports/</code>.
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {(output.outputs || []).map((item, idx) => (
-            <div key={idx} className="rounded-2xl bg-[#0C1018] border border-[#1E2738] p-4 space-y-3">
+            <div key={idx} className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <Film className="w-4 h-4 text-emerald-400 shrink-0" />
@@ -1605,14 +1981,14 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
                 <video
                   controls
                   src={`${item.url}?t=${encodeURIComponent(project.stages.export.updatedAt || '')}`}
-                  className="w-full max-h-[380px] rounded-xl bg-black border border-[#1E2738]"
+                  className="w-full max-h-[380px] rounded-xl bg-black border border-studio-border-subtle"
                 />
               )}
               {item.type === 'image' && (
                 <img
                   src={`${item.url}?t=${encodeURIComponent(project.stages.export.updatedAt || '')}`}
                   alt={item.label}
-                  className="w-full max-h-[260px] object-contain rounded-xl bg-black border border-[#1E2738]"
+                  className="w-full max-h-[260px] object-contain rounded-xl bg-black border border-studio-border-subtle"
                 />
               )}
             </div>
@@ -1621,7 +1997,7 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
       )}
 
       {/* Analytics Feedback Loop: 3s retention & completion rate */}
-      <div className="rounded-2xl bg-[#0C1018] border border-[#1E2738] p-5 space-y-3">
+      <div className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-5 space-y-3">
         <div className="flex items-center justify-between">
           <h4 className="text-xs font-bold text-slate-200">تسجيل مؤشرات الأداء (لتطوير الكاتب تلقائياً)</h4>
           {project.analytics?.recordedAt && (
@@ -1630,7 +2006,7 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">الاستمرار بعد 3 ثوانٍ (%)</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">الاستمرار بعد 3 ثوانٍ (%)</label>
             <input
               type="number"
               min="0"
@@ -1638,11 +2014,11 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
               defaultValue={project.analytics?.retention3s ?? ''}
               id={`ret3s-${project.id}`}
               placeholder="مثال: 72"
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-2 text-xs text-white font-mono focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-2 text-xs text-white font-mono focus:border-studio-accent focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-[11px] text-slate-400 mb-1">نسبة الإكمال (%)</label>
+            <label className="block text-[11px] text-studio-secondary mb-1">نسبة الإكمال (%)</label>
             <input
               type="number"
               min="0"
@@ -1650,7 +2026,7 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
               defaultValue={project.analytics?.completionRate ?? ''}
               id={`comp-${project.id}`}
               placeholder="مثال: 48"
-              className="w-full rounded-xl bg-[#06080C] border border-[#1E2738] px-3 py-2 text-xs text-white font-mono focus:border-cyan-500 focus:outline-none"
+              className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-2 text-xs text-white font-mono focus:border-studio-accent focus:outline-none"
             />
           </div>
           <div className="flex items-end">
