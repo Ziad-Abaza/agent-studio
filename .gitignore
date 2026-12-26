@@ -21,3 +21,6 @@ raw/*
 
 # Keep directory structure
 !.gitkeep
+
+test-results/
+playwright-report/

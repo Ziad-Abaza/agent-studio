@@ -6,6 +6,18 @@ tags: []
 
 # CHANGELOG-ENGINEERING.md — Implementation Change Log
 
+## [Phase 3] 2026-12-26 — Safety Net & Fake Providers
+
+- **Branch:** `audit/full-audit-refactor`
+- **Reason:** Establish zero-token unit, API integration, and Playwright E2E safety-net tests before Phase 4 functional repairs.
+- **Changed Files:**
+  - `package.json`, `package-lock.json`, `vitest.config.js`, `playwright.config.js`, `.gitignore`
+  - `server/index.js` (export `app` + `STUDIO_NO_LISTEN=1` guard)
+  - `server/services/llm.js`, `server/tts.js`, `server/stt.js`, `server/media.js` (`STUDIO_FAKE_PROVIDERS=1` deterministic fakes)
+  - `tests/unit/schemas.test.js`, `tests/unit/director.test.js`, `tests/integration/api.test.js`, `tests/e2e/core-journey.spec.js`
+- **Behavioral Impact:** Production behavior unchanged when `STUDIO_FAKE_PROVIDERS` is unset.
+- **Related Tests:** `npm test` (9/9 PASS), `npm run test:e2e` (3/3 PASS including 2 `test.fail` for AUD-001/AUD-002).
+
 ## [Phase 2] 2026-12-26 — Architecture & Implementation Plan (Design Only)
 
 - **Branch:** `audit/full-audit-refactor`

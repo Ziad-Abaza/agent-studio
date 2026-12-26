@@ -70,6 +70,26 @@ export async function extractWordTimestamps(
     throw new Error('ملف الصوت غير موجود لاستخراج توقيت الكلمات.');
   }
 
+  if (process.env.STUDIO_FAKE_PROVIDERS === '1') {
+    return {
+      available: true,
+      words: [
+        { word: 'هل', start: 0.1, end: 0.4 },
+        { word: 'تريد', start: 0.45, end: 0.8 },
+        { word: 'إنتاج', start: 0.85, end: 1.3 },
+        { word: 'فيديو', start: 1.35, end: 1.8 },
+        { word: 'احترافي', start: 1.85, end: 2.4 },
+        { word: 'الذكاء', start: 3.1, end: 3.6 },
+        { word: 'الاصطناعي', start: 3.65, end: 4.3 },
+        { word: 'يوفر', start: 4.35, end: 4.8 },
+        { word: 'وقتك', start: 4.85, end: 5.5 },
+        { word: 'جرب', start: 6.1, end: 6.5 },
+        { word: 'الاستوديو', start: 6.55, end: 7.2 },
+        { word: 'الآن', start: 7.25, end: 7.8 },
+      ],
+    };
+  }
+
   const workDir = path.dirname(audioPath);
   const scriptPath = path.join(workDir, '_whisper_ts.py');
   fs.writeFileSync(scriptPath, PYTHON_WHISPER_SCRIPT, 'utf-8');

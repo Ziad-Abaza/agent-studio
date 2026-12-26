@@ -441,6 +441,10 @@ app.use((err, _req, res, next) => {
   return next();
 });
 
-app.listen(PORT, HOST, () => {
-  console.log(`🎬 Agent Studio Server running at http://${HOST}:${PORT}`);
-});
+if (process.env.STUDIO_NO_LISTEN !== '1') {
+  app.listen(PORT, HOST, () => {
+    console.log(`🎬 Agent Studio Server running at http://${HOST}:${PORT}`);
+  });
+}
+
+export { app };

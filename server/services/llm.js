@@ -31,6 +31,64 @@ function getApiKeyForProvider(provider) {
  * Accepts optional `model`, `tools` (e.g. [{ google_search: {} }]), and `parts` override.
  */
 export async function callLLMJson(systemPrompt, userPrompt, options = {}) {
+  if (process.env.STUDIO_FAKE_PROVIDERS === '1') {
+    const isPlanning = systemPrompt.includes('"scenes"') || systemPrompt.includes('visualType');
+    if (isPlanning) {
+      return {
+        modelUsed: 'fake-llm',
+        groundingMetadata: null,
+        data: {
+          summary: 'خطة فيديو اختبارية متكاملة لإنتاج ريلز سريع واحترافي.',
+          hook: 'هل تريد إنتاج فيديو احترافي في دقائق؟',
+          totalDuration: 9,
+          scenes: [
+            {
+              id: 1,
+              title: 'المقدمة والخطاف',
+              startSec: 0,
+              endSec: 3,
+              narration: 'هل تريد إنتاج فيديو احترافي في دقائق؟',
+              onScreenText: 'فيديو احترافي في دقائق',
+              visualType: 'hero-hook',
+              visualDirection: 'عنوان بارز مع حركة دخول سلسة',
+              imagePrompt: 'modern creative studio desk dark mode neon accent',
+              statNumber: null,
+            },
+            {
+              id: 2,
+              title: 'النتيجة والإحصائية',
+              startSec: 3,
+              endSec: 6,
+              narration: 'الذكاء الاصطناعي يوفر تسعين في المئة من وقتك.',
+              onScreenText: 'وفر 90% من وقتك',
+              visualType: 'stat-counter',
+              visualDirection: 'عداد رقمي متحرك مع خلفية تقنية',
+              imagePrompt: 'futuristic analytics dashboard minimalist dark',
+              statNumber: '90%',
+            },
+            {
+              id: 3,
+              title: 'الخاتمة والدعوة للإجراء',
+              startSec: 6,
+              endSec: 9,
+              narration: 'جرب الاستوديو الآن وابدأ أول مشروع.',
+              onScreenText: 'ابدأ مشروعك الآن',
+              visualType: 'cta-outro',
+              visualDirection: 'شعار وزر دعوة للإجراء واضح',
+              imagePrompt: 'clean call to action minimal dark',
+              statNumber: null,
+            },
+          ],
+        },
+      };
+    }
+    return {
+      modelUsed: 'fake-llm',
+      groundingMetadata: null,
+      data: { ok: true, scenes: [] },
+    };
+  }
+
   const settings = getSettings();
   const provider = settings.provider === 'local' ? 'gemini' : settings.provider;
   const apiKey = getApiKeyForProvider(provider);

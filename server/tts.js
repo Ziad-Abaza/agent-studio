@@ -8,6 +8,26 @@ import { updateVoiceCalibration } from './services/calibration.js';
 
 const execFileAsync = promisify(execFile);
 
+function writeFakeWav(filePath, durationSec = 2.5, sampleRate = 24000) {
+  const numSamples = Math.max(2400, Math.round(durationSec * sampleRate));
+  const dataSize = numSamples * 2;
+  const buf = Buffer.alloc(44 + dataSize);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + dataSize, 4);
+  buf.write('WAVE', 8);
+  buf.write('fmt ', 12);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate * 2, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(dataSize, 40);
+  fs.writeFileSync(filePath, buf);
+}
+
 const GEMINI_TTS_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODELS.tts.gemini}:generateContent`;
 
 function ensureWavBuffer(rawBuf, mimeType = '') {
@@ -139,7 +159,8 @@ export async function generateVoiceoverForScenes({
   if (!Array.isArray(scenes) || scenes.length === 0) return null;
   if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir, { recursive: true });
 
-  if (!apiKey) {
+  const isFake = process.env.STUDIO_FAKE_PROVIDERS === '1';
+  if (!apiKey && !isFake) {
     throw new Error('مفتاح Gemini API مطلوب لتوليد الصوت عبر Gemini TTS (gemini-3.8-flash-tts).');
   }
 
@@ -149,6 +170,7 @@ export async function generateVoiceoverForScenes({
   const items = scenes.map((s, idx) => ({
     id: s.id ?? idx + 1,
     text: (s.narration || s.onScreenText || '').trim(),
+    durationHint: Math.max(2, Number(s.endSec || 0) - Number(s.startSec || 0) || 2.5),
     outPath: path.join(outputDir, `scene-${idx + 1}.wav`),
   }));
 
@@ -157,6 +179,10 @@ export async function generateVoiceoverForScenes({
     const item = items[i];
     if (!item.text) continue;
     if (fs.existsSync(item.outPath) && fs.statSync(item.outPath).size > 1000) {
+      continue;
+    }
+    if (isFake) {
+      writeFakeWav(item.outPath, item.durationHint);
       continue;
     }
     try {

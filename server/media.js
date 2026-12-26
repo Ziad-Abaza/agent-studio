@@ -164,7 +164,9 @@ export async function generateSceneVisual({
 
   const baseName = `scene-${scene.id || sceneIndex + 1}`;
 
-  if (forceAi && apiKey && provider === 'gemini') {
+  const isFake = process.env.STUDIO_FAKE_PROVIDERS === '1';
+
+  if (!isFake && forceAi && apiKey && provider === 'gemini') {
     const imageModels = [
       'gemini-2.5-flash-image',
       'gemini-2.0-flash-exp-image-generation',
@@ -208,7 +210,7 @@ export async function generateSceneVisual({
     }
   }
 
-  if (forceAi && apiKey && provider === 'openai') {
+  if (!isFake && forceAi && apiKey && provider === 'openai') {
     try {
       const res = await fetch('https://api.openai.com/v1/images/generations', {
         method: 'POST',

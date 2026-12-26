@@ -6,6 +6,27 @@ tags: []
 
 # TEST-LOG.md — Verification & Test Execution Log
 
+## 2026-12-26 — Phase 3 Safety Net Verification
+
+- **Branch:** `audit/full-audit-refactor`
+- **Fake Providers:** `STUDIO_FAKE_PROVIDERS=1` (0 real LLM/TTS/STT/Imagen tokens spent)
+
+### 1. Vitest Unit & API Integration Suite (`npm test`)
+- **Command:** `npm test` (`vitest run`)
+- **Actual Result:** **PASS** (3 files, 9/9 tests passed in 2.19s)
+  - `tests/unit/schemas.test.js` (4 tests) — PASS
+  - `tests/unit/director.test.js` (2 tests) — PASS
+  - `tests/integration/api.test.js` (3 tests: `/api/health`, `/api/settings` key sanitization, project CRUD + fake `planning` run) — PASS
+
+### 2. Playwright E2E Safety Net (`npm run test:e2e`)
+- **Command:** `npm run test:e2e` (`playwright test` against `node server/index.js` on port `3849` with `STUDIO_FAKE_PROVIDERS=1`)
+- **Actual Result:** **PASS** (3/3 tests passed in 11.2s)
+  - `Core User Journey` (Create project → Run fake planning → Verify scene → Navigate 6 stages → Delete project): **PASS** (2.8s)
+  - `AUD-001` (`ExportStageView` analytics save crash): **Expected Fail (`test.fail`) PASS** (1.2s — confirms `onProjectChange is not defined`)
+  - `AUD-002` (`waiting_approval` off-by-one): **Expected Fail (`test.fail`) PASS** (1.8s — confirms `StageNextStepBar` CTA missing)
+
+---
+
 ## 2026-12-26 — Baseline Verification (Phase 1)
 
 - **Commit:** `723e840` (`audit/full-audit-refactor`)
