@@ -162,7 +162,7 @@ export function getSettings() {
   ensureDirs();
   migrateLegacySettingsIfNeeded();
   const defaults = {
-    provider: 'local', // 'local' | 'gemini' | 'openai'
+    provider: 'gemini', // 'gemini' | 'openai'
     model: 'gemini-3-flash-preview',
     ttsProvider: 'gemini',
     ttsVoice: 'Sulafat',
@@ -180,6 +180,7 @@ export function getSettings() {
     }
   }
   const merged = { ...defaults, ...stored };
+  if (merged.provider === 'local') merged.provider = 'gemini';
   const envKeyName = getEnvKeyName(merged.provider);
   const apiKey = process.env[envKeyName] || '';
   return {

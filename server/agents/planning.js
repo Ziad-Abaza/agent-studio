@@ -1,4 +1,4 @@
-import { appendLog } from '../store.js';
+import { appendLog, getPerformanceLessons, listRawAssets } from '../store.js';
 import { callLLMJson } from '../services/llm.js';
 
 export async function runPlanningAgent(project, feedback = '') {
@@ -36,6 +36,27 @@ export async function runPlanningAgent(project, feedback = '') {
 4. التزم بحد أقصى 6 كلمات في onScreenText ولا تخترع أرقاماً أو نسباً غير موجودة في طلب المستخدم.
 5. نوّع في visualType بين المشاهد واجعل المشهد الأول hero-hook والمشهد الأخير cta-outro.`;
 
+  const selectedSet = new Set(project.selectedAssets || []);
+  const selectedAssetDetails = listRawAssets()
+    .filter((a) => selectedSet.has(a.name))
+    .map((a) => `- ${a.name} (${a.type}${a.description ? `: ${a.description}` : ''})`)
+    .join('\n');
+
+  const lessons = getPerformanceLessons();
+  const lessonsText =
+    lessons.length > 0
+      ? lessons
+          .map(
+            (l) =>
+              `- "${l.title}" | Hook: "${l.hook}" | Retention3s: ${l.retention3s ?? 'N/A'}% | Completion: ${l.completionRate ?? 'N/A'}%`
+          )
+          .join('\n')
+      : 'لا توجد بيانات أداء سابقة';
+
+  const brandInfo = project.brand
+    ? `اسم القناة: ${project.brand.channelName || 'غير محدد'} | النبرة: ${project.brand.voiceTone || 'غير محدد'} | CTA: ${project.brand.cta || 'غير محدد'}`
+    : 'غير محدد';
+
   const userPrompt = `العنوان: ${project.title}
 الفكرة: ${project.idea}
 نوع المحتوى الترويجي: ${project.promoPreset || 'general'}
@@ -44,6 +65,10 @@ export async function runPlanningAgent(project, feedback = '') {
 النص المبدئي: ${project.script || 'غير محدد'}
 الصيغة: ${project.format}
 المدة المستهدفة: ${targetSec} ثانية
+الهاشتاجات: ${(project.hashtags || []).join(' ') || 'لا يوجد'}
+هوية البراند: ${brandInfo}
+الأصول المختارة:\n${selectedAssetDetails || 'لا يوجد أصول مختارة'}
+دروس الأداء السابقة:\n${lessonsText}
 ملاحظات إضافية: ${feedback || 'لا يوجد'}`;
 
   const { data: plan } = await callLLMJson(systemPrompt, userPrompt);

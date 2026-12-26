@@ -272,11 +272,10 @@ export default function BrandSettingsModal({ isOpen, onClose, initialTab = 'bran
             <div className="space-y-5">
               <div>
                 <div className="block text-xs font-semibold text-studio-secondary mb-2">مزود وكلاء التخطيط (Agent Provider)</div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {[
-                    { id: 'local', title: 'محرك الاستوديو المحلي', desc: 'يعمل فوراً بدون مفتاح API' },
-                    { id: 'gemini', title: 'Google Gemini', desc: 'تخطيط وسيناريو متقدم' },
-                    { id: 'openai', title: 'OpenAI GPT', desc: 'تخطيط وسيناريو متقدم' },
+                    { id: 'gemini', title: 'Google Gemini', desc: 'تخطيط وسيناريو متقدم (يتطلب مفتاح API)' },
+                    { id: 'openai', title: 'OpenAI GPT', desc: 'تخطيط وسيناريو متقدم (يتطلب مفتاح API)' },
                   ].map((p) => (
                     <button
                       type="button"
@@ -296,8 +295,7 @@ export default function BrandSettingsModal({ isOpen, onClose, initialTab = 'bran
                 </div>
               </div>
 
-              {settings.provider !== 'local' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
                       <label htmlFor="settings-api-key" className="block text-xs font-semibold text-studio-secondary">مفتاح API Key</label>
@@ -355,7 +353,6 @@ export default function BrandSettingsModal({ isOpen, onClose, initialTab = 'bran
                     />
                   </div>
                 </div>
-              )}
 
               <div className="pt-4 border-t border-studio-border space-y-4">
                 <div className="flex items-center gap-2 text-xs font-bold text-cyan-400">

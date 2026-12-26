@@ -90,7 +90,7 @@ export async function callLLMJson(systemPrompt, userPrompt, options = {}) {
   }
 
   const settings = getSettings();
-  const provider = settings.provider === 'local' ? 'gemini' : settings.provider;
+  const provider = settings.provider === 'openai' ? 'openai' : 'gemini';
   const apiKey = getApiKeyForProvider(provider);
 
   if (!apiKey) {

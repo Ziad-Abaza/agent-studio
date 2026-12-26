@@ -1,5 +1,6 @@
 import { appendLog } from '../store.js';
 import { matchAssetsDeterministically } from './assetManager.js';
+import { ensureProjectAudio } from '../services/audioPipeline.js';
 
 /**
  * Splits a scene (typically 8–11s) into 2–4s shots aligned to speech subtitleCues.
@@ -120,7 +121,11 @@ export async function runDirectorAgent(projectOrCtx) {
     throw new Error('لا توجد خطة مشاهد صالحة. يرجى تشغيل مرحلة التخطيط (planning) أولاً.');
   }
 
-  appendLog(project, 'director', 'بدأ المخرج البصري في تقسيم المشاهد إلى لقطات (2-4 ثوانٍ) ومطابقة الأصول بالكود...');
+  appendLog(project, 'director', 'بدأ المخرج البصري في تجهيز التوقيت الصوتي وتقسيم المشاهد إلى لقطات (2-4 ثوانٍ)...');
+
+  if (!Array.isArray(plan.subtitleCues) || plan.subtitleCues.length === 0) {
+    await ensureProjectAudio(project, plan);
+  }
 
   const subtitleCues = Array.isArray(plan.subtitleCues) ? plan.subtitleCues : [];
   const allShots = [];

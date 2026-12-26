@@ -34,6 +34,7 @@ export const BGM_PRESETS = [
  */
 export async function generateLyriaBgm(presetId, outputPath, apiKey) {
   if (!presetId || presetId === 'none') return null;
+  if (process.env.STUDIO_FAKE_PROVIDERS === '1') return null;
 
   const preset = BGM_PRESETS.find((p) => p.id === presetId);
   if (!preset || !preset.prompt) {

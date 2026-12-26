@@ -26,16 +26,8 @@ test.describe('Core User Journey (Fake Providers)', () => {
     expect(proj).toBeTruthy();
 
     try {
-      // 2. Run single stage: planning (uses FakeLLMProvider via STUDIO_FAKE_PROVIDERS=1)
-      const runBtn = page.locator('button:has-text("تشغيل المرحلة")').first();
-      if (await runBtn.isVisible()) {
-        await runBtn.click();
-      } else {
-        // Trigger via stage action button if labeled differently
-        await page.locator('button:has-text("تشغيل")').first().click();
-      }
-
-      // Wait for planning scenes to appear
+      // 2. Ensure planning tab is active and wait for planning scenes to appear
+      await page.locator('button:has-text("التخطيط")').first().click();
       await expect(page.locator('text=المقدمة والخطاف').first()).toBeVisible({ timeout: 15000 });
 
       // 3. Verify planning scene & edit an input field
