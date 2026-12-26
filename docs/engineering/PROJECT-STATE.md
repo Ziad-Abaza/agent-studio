@@ -8,9 +8,9 @@ tags: []
 
 - **Last Updated:** 2026-12-26
 - **Git Branch:** `audit/full-audit-refactor`
-- **Latest Commit:** `723e840` (`chore: establish pre-audit baseline on dedicated branch`, branched from `main` @ `fe152f4`)
-- **Current Phase:** Phase 1 — Discovery and Audit (READ-ONLY)
-- **Phase Status:** **Complete — Awaiting user approval to proceed to Phase 2**
+- **Latest Commit:** `62d0990` (Phase 1 docs; Phase 2 docs pending commit)
+- **Current Phase:** Phase 2 — Architecture and Implementation Plan (Design Only)
+- **Phase Status:** **Complete — Awaiting user approval to proceed to Phase 3 (Safety Net)**
 
 ---
 
@@ -28,14 +28,9 @@ tags: []
 
 ## Files Changed in This Session
 
-- Created `docs/engineering/MASTER-PLAN.md`
-- Created `docs/engineering/PROJECT-STATE.md`
-- Created `docs/engineering/AUDIT.md`
-- Created `docs/engineering/DECISIONS.md`
-- Created `docs/engineering/TEST-LOG.md`
-- Created `docs/engineering/CHANGELOG-ENGINEERING.md`
-- Created `docs/engineering/SESSION-HANDOFF.md`
-- *No application source files were modified (Phase 1 read-only rule).*
+- Created `docs/engineering/ARCHITECTURE-PLAN.md` (Phase 2 target architecture, module boundaries, Zod contracts, P0→P3 roadmap, proposed removals/merges, testing strategy)
+- Updated `docs/engineering/MASTER-PLAN.md`, `PROJECT-STATE.md`, `DECISIONS.md`, `CHANGELOG-ENGINEERING.md`, `SESSION-HANDOFF.md`
+- *No application source files were modified (Phase 2 design-only rule).*
 
 ---
 
@@ -50,13 +45,13 @@ See `docs/engineering/AUDIT.md` for full details:
 
 ## Current Blockers & Risks
 
-- **Blocker:** Awaiting user approval to transition from Phase 1 to Phase 2.
-- **Risk:** `projects/studio-projects/` currently has 0 projects on disk, so stage-specific views with populated outputs (`planning`, `director`, `motion`, `montage`, `covers`, `export` populated states) were audited via code inspection rather than live populated fixtures.
+- **Blocker:** Awaiting explicit user approval of Phase 2 plan, proposed removals/replacements (`PRODUCTION_ORDER`, `local` provider, `ttsRate`, `cutPlan`, `motion-code`, `subtitleFontSize`/`subtitlePosition`), and test dependencies (`vitest`, `@playwright/test`) before starting Phase 3.
+- **Risk:** `projects/studio-projects/` currently has 0 projects on disk; Phase 3 will create deterministic test fixtures via fake providers.
 
 ---
 
 ## Exact Next Actions
 
-1. Present Phase 1 audit findings and documentation to the user.
-2. Wait for explicit user approval to begin **Phase 2: Architecture and Implementation Plan**.
-3. Upon approval, produce the target architecture, module boundaries, P0→P1 roadmap, and proposed removals/merges for Phase 2 approval.
+1. Present Phase 2 `ARCHITECTURE-PLAN.md` and proposed removals/dependencies to the user.
+2. Wait for explicit user approval.
+3. Upon approval, begin **Phase 3: Safety Net** (install test runner, implement fake provider interfaces, write characterization + Core User Journey E2E tests).

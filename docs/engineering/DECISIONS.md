@@ -30,3 +30,15 @@ tags: []
 - **Technical Justification:** Zero modifications to `package.json` or `node_modules` during Phase 1, while enabling full live browser verification.
 - **Consequences & Trade-offs:** In Phase 3 (Safety Net), we will request approval to add proper test dependencies (`vitest`, `@playwright/test` or similar).
 - **Approval Status:** Phase 1 tooling choice; dependency addition deferred to Phase 2/3 approval.
+
+---
+
+## DEC-003: Target Architecture, One-Way Boundaries & Removals (Proposed in Phase 2)
+- **Date:** 2026-12-26
+- **Context & Problem:** Phase 1 identified 20 audit findings (6 P0, 8 P1, 6 P2/P3), including two competing pipeline definitions (`STAGE_ORDER` vs dead `PRODUCTION_ORDER`), disconnected UI controls (`local` provider, `ttsRate`, `cutPlan`, `motion-code` vs Remotion export, `subtitleFontSize`/`subtitlePosition`), and zero automated tests.
+- **Proposed Approach (see `ARCHITECTURE-PLAN.md`):**
+  1. Enforce one-way module boundaries: `UI → API → orchestrator → domain → infrastructure` with `shared/contracts/` Zod schemas.
+  2. Standardize on Remotion (`StudioVideo.jsx`) as the canonical MP4 export engine and remove/replace raw `motion-code` HTML editing (`AUD-010`).
+  3. Remove dead `PRODUCTION_ORDER` agents (`AUD-005`), misleading `local` provider (`AUD-003`), dead `ttsRate` (`AUD-011`), and disconnected `cutPlan` (`AUD-007`) — or wire `cutPlan` / `subtitleFontSize` if user prefers.
+  4. Introduce provider interfaces + deterministic fake providers (`STUDIO_FAKE_PROVIDERS=1`) with `vitest` and `@playwright/test` for zero-token automated testing.
+- **Approval Status:** **Pending explicit user approval at Phase 2 gate.**
