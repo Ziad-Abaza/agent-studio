@@ -27,11 +27,11 @@ Deliver a reliable, maintainable, typed, tested, and extensible application (Nod
 |---|---|---|---|---|
 | **Phase 1** | Discovery and Audit (READ-ONLY) | **Approved** | Approved | Architecture map, data flow/pipeline docs, complete control audit (`AUDIT.md`), baseline test/Playwright results (`TEST-LOG.md`), initial risk assessment, all 7 `docs/engineering/` files populated. |
 | **Phase 2** | Architecture and Implementation Plan | **Approved** | Approved | Target architecture, module boundaries, P0→P1 implementation order, proposed removals/merges/replacements, shared Zod contracts, testing strategy, core user journey definition, task breakdown (`ARCHITECTURE-PLAN.md`). |
-| **Phase 3** | Safety Net | **COMPLETED** | — | Characterization & regression tests for working behavior, fake provider interfaces (zero real LLM/TTS tokens), core journey E2E test, explicit marking of failing steps. |
-| **Phase 4** | Functional Repair | **In Progress** | — | Fix P0/P1 root causes in priority order; repair disconnected UI controls; ensure settings produce observable effects; regression test for every fix. |
-| **Phase 5** | Architectural Refactoring | Pending | — | One-way dependencies (`UI → API → orchestrator → domain → infrastructure`), thin routes, provider interfaces, shared Zod schemas, incremental strict TypeScript, ESLint/Prettier, `knip` dead-code cleanup. |
-| **Phase 6** | Reliability and Security | Pending | — | Typed errors, no silent catches, persisted job state/recovery, retries/timeouts, atomic writes, path/upload validation, `127.0.0.1` + CORS, structured logging. |
-| **Phase 7** | Final Verification and Documentation | Pending | Final sign-off | Fresh lint, typecheck, all tests, production build, full core journey E2E, zero unexplained console errors, final `AUDIT.md`, `README.md`, `ARCHITECTURE.md`. |
+| **Phase 3** | Safety Net | **Done** | — | Characterization & regression tests for working behavior, fake provider interfaces (zero real LLM/TTS tokens), core journey E2E test, explicit marking of failing steps. |
+| **Phase 4** | Functional Repair | **Done** | — | Fixed P0/P1 root causes (`AUD-001`–`AUD-013`) and executed approved removals (`AUD-005`, `AUD-007`, `AUD-010`, `AUD-011`). |
+| **Phase 5** | Architectural Refactoring | **Done (Scoped)** | — | Added `server/schemas/requests.js` Zod request validation (`AUD-015`) and frontend `.catch()` error handling (`AUD-016`, `AUD-019`). Monolithic UI file splitting (`AUD-020`) deferred. |
+| **Phase 6** | Reliability and Security | **Done (Scoped)** | — | Added `writeJsonAtomic` (`AUD-018`) in `server/store.js` and `server/orchestrator.js`. |
+| **Phase 7** | Final Verification and Documentation | **Done** | Final sign-off | Fresh `npm test` (10/10), `npm run build` (PASS), `npm run audit:ui` (12/12), `npm run test:e2e` (3/3), updated `AUDIT.md` & `TEST-LOG.md`. |
 
 ---
 

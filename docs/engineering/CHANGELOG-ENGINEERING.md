@@ -6,6 +6,13 @@ tags: []
 
 # CHANGELOG-ENGINEERING.md — Implementation Change Log
 
+## [Phase 4–7] 2026-12-26 — Functional Repairs, Validation, Atomic Writes & Final Verification
+
+- **Branch:** `audit/full-audit-refactor`
+- **Commits:** `de6b4ce`, `8556880`, `142d5bd`, `1e7c229`, `91c2274`, `db0000e`
+- **Summary:** Fixed all P0 bugs (`AUD-001`–`AUD-006`), executed approved removals (`AUD-003`, `AUD-005`, `AUD-007`, `AUD-010`, `AUD-011`), wired `subtitleFontSize`/`subtitlePosition`/`motionSettings` into Remotion (`AUD-008`, `AUD-009`), fixed `ProjectContentPanel`/`duplicateProject` dropped fields (`AUD-012`, `AUD-013`), added Zod API validation (`AUD-015`), atomic JSON writes (`AUD-018`), and frontend error handling (`AUD-016`, `AUD-019`).
+- **Related Tests:** `npm test` (10/10 PASS), `npm run build` (PASS), `npm run audit:ui` (12/12 PASS), `npm run test:e2e` (3/3 PASS).
+
 ## [Phase 3] 2026-12-26 — Safety Net & Fake Providers
 
 - **Branch:** `audit/full-audit-refactor`
