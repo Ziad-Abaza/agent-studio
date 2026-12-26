@@ -94,6 +94,21 @@ describe('Agent Studio API integration (fake providers)', () => {
     expect(finalProj?.stages?.planning?.status).toBe('completed');
     expect(finalProj?.stages?.planning?.output?.scenes?.length).toBeGreaterThan(0);
 
+    // Duplicate preserves all project settings (AUD-013)
+    const dupRes = await fetch(`${baseUrl}/api/projects/${created.id}/duplicate`, {
+      method: 'POST',
+    });
+    expect(dupRes.status).toBe(201);
+    const dup = await dupRes.json();
+    createdProjectIds.push(dup.id);
+    expect(dup.title).toContain('(نسخة)');
+    expect(dup.renderSettings).toEqual(loaded.renderSettings);
+    expect(dup.motionSettings).toEqual(loaded.motionSettings);
+
+    const delDupRes = await fetch(`${baseUrl}/api/projects/${dup.id}`, { method: 'DELETE' });
+    expect(delDupRes.status).toBe(200);
+    createdProjectIds.pop();
+
     const delRes = await fetch(`${baseUrl}/api/projects/${created.id}`, { method: 'DELETE' });
     expect(delRes.status).toBe(200);
     createdProjectIds.pop();

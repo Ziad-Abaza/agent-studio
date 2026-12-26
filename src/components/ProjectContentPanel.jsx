@@ -48,6 +48,7 @@ export default function ProjectContentPanel({
     script: proj.script || '',
     audience: proj.audience || '',
     tone: proj.tone || 'educational',
+    promoPreset: proj.promoPreset || 'general',
     hashtags: proj.hashtags || '',
     format: proj.format || 'reels',
     mode: proj.mode || 'full',
@@ -56,6 +57,17 @@ export default function ProjectContentPanel({
     ttsVoice: proj.ttsVoice || 'Sulafat',
     selectedAssets: proj.selectedAssets || [],
     brand: proj.brand || globalBrand || {},
+    audioSettings: {
+      bgmPreset: proj.audioSettings?.bgmPreset || 'none',
+      bgmVolume: proj.audioSettings?.bgmVolume ?? 0.18,
+    },
+    motionSettings: proj.motionSettings || {
+      theme: 'kinetic',
+      animationSpeed: 'normal',
+      showProgressBar: true,
+      showSceneBadge: true,
+    },
+    coverOverrides: proj.coverOverrides || {},
     renderSettings: {
       fps: proj.renderSettings?.fps || 24,
       burnSubtitles: proj.renderSettings?.burnSubtitles !== false,
@@ -524,6 +536,35 @@ export default function ProjectContentPanel({
                 />
               </label>
             </div>
+
+            {form.renderSettings.burnSubtitles && (
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">حجم خط الترجمة ({form.renderSettings.subtitleFontSize}px)</label>
+                  <input
+                    type="range"
+                    min="32"
+                    max="72"
+                    step="2"
+                    value={form.renderSettings.subtitleFontSize}
+                    onChange={(e) => updateRender({ subtitleFontSize: Number(e.target.value) })}
+                    className="w-full accent-cyan-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-300 mb-1">موضع الترجمة</label>
+                  <select
+                    value={form.renderSettings.subtitlePosition}
+                    onChange={(e) => updateRender({ subtitlePosition: e.target.value })}
+                    className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle px-3 py-1.5 text-xs text-white focus:border-studio-accent focus:outline-none"
+                  >
+                    <option value="bottom">أسفل الشاشة</option>
+                    <option value="middle">منتصف الشاشة</option>
+                    <option value="top">أعلى الشاشة</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </section>
 
           <section className="rounded-2xl bg-studio-s1 border border-studio-border-subtle p-5 space-y-4">

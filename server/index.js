@@ -276,14 +276,21 @@ app.post('/api/projects/:id/duplicate', (req, res) => {
     title: `${orig.title} (نسخة)`,
     idea: orig.idea,
     script: orig.script,
+    audience: orig.audience,
+    tone: orig.tone,
+    promoPreset: orig.promoPreset,
+    hashtags: orig.hashtags,
     format: orig.format,
     mode: orig.mode,
     targetDuration: orig.targetDuration,
     approvalMode: orig.approvalMode,
     ttsVoice: orig.ttsVoice,
-    ttsRate: orig.ttsRate,
     selectedAssets: orig.selectedAssets,
     brand: orig.brand,
+    audioSettings: orig.audioSettings,
+    motionSettings: orig.motionSettings,
+    renderSettings: orig.renderSettings,
+    coverOverrides: orig.coverOverrides,
   });
   res.status(201).json(copy);
 });

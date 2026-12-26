@@ -721,7 +721,7 @@ function SceneCounter({ scenes }) {
   );
 }
 
-function CaptionOverlay({ subtitleCues, colors, isYoutube }) {
+function CaptionOverlay({ subtitleCues, colors, isYoutube, subtitleFontSize, subtitlePosition }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const currentSec = frame / fps;
@@ -754,12 +754,20 @@ function CaptionOverlay({ subtitleCues, colors, isYoutube }) {
     activeWordIdx = Math.min(cueWords.length - 1, Math.floor(p * cueWords.length));
   }
 
+  const resolvedFontSize = Number(subtitleFontSize) || (isYoutube ? 44 : 52);
+  const posStyle =
+    subtitlePosition === 'top'
+      ? { top: isYoutube ? 110 : 180 }
+      : subtitlePosition === 'middle'
+        ? { top: '46%', transform: 'translateY(-50%)' }
+        : { bottom: isYoutube ? 72 : 280 };
+
   return (
     <div
       dir="rtl"
       style={{
         position: 'absolute',
-        bottom: isYoutube ? 72 : 280,
+        ...posStyle,
         left: isYoutube ? 120 : 72,
         right: isYoutube ? 120 : 72,
         display: 'flex',
@@ -776,7 +784,7 @@ function CaptionOverlay({ subtitleCues, colors, isYoutube }) {
           <span
             key={wi}
             style={{
-              fontSize: isYoutube ? 44 : 52,
+              fontSize: resolvedFontSize,
               fontWeight: 900,
               padding: '4px 12px',
               borderRadius: 14,
@@ -836,8 +844,11 @@ export const StudioVideo = ({
   const isYoutube = width > height;
 
   const isMinimal = motionSettings?.theme === 'minimal';
+  const isBold = motionSettings?.theme === 'bold';
   const showLogo = renderSettings?.showLogo !== false;
   const burnSubtitles = renderSettings?.burnSubtitles !== false;
+  const subtitleFontSize = renderSettings?.subtitleFontSize;
+  const subtitlePosition = renderSettings?.subtitlePosition || 'bottom';
   const showProgressBar = motionSettings?.showProgressBar !== false;
   const showSceneBadge = motionSettings?.showSceneBadge !== false;
 
@@ -847,7 +858,9 @@ export const StudioVideo = ({
       style={{
         background: isMinimal
           ? colors.primary
-          : `radial-gradient(circle at 25% 18%, ${colors.secondary} 0%, ${colors.primary} 74%)`,
+          : isBold
+            ? `linear-gradient(135deg, ${colors.primary} 0%, ${colors.secondary} 60%, ${colors.accent}22 100%)`
+            : `radial-gradient(circle at 25% 18%, ${colors.secondary} 0%, ${colors.primary} 74%)`,
         color: colors.textPrimary,
         fontFamily: `'${fonts?.arabic || 'Cairo'}', 'Cairo', sans-serif`,
         overflow: 'hidden',
@@ -935,7 +948,13 @@ export const StudioVideo = ({
 
       {/* Word-highlighted short captions (2..4 words, inside safe zone) */}
       {burnSubtitles && (
-        <CaptionOverlay subtitleCues={subtitleCues} colors={colors} isYoutube={isYoutube} />
+        <CaptionOverlay
+          subtitleCues={subtitleCues}
+          colors={colors}
+          isYoutube={isYoutube}
+          subtitleFontSize={subtitleFontSize}
+          subtitlePosition={subtitlePosition}
+        />
       )}
 
       {/* Progress Bar */}
