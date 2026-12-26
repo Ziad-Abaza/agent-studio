@@ -1239,8 +1239,7 @@ export default function App() {
 
                   {/* Tesler's Law + Fitts's Law: Contextual Next-Step Banner when waiting approval */}
                   {activeProject.status === 'waiting_approval' && (() => {
-                    const currentIdx = STAGES.findIndex((s) => s.id === activeProject.currentStage);
-                    const nextStageObj = STAGES[currentIdx + 1];
+                    const nextStageObj = STAGES.find((s) => s.id === activeProject.currentStage);
                     return (
                       <div className="rounded-2xl bg-amber-500/10 border border-amber-400/45 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                         <div className="flex items-center gap-2.5 text-xs text-amber-100">

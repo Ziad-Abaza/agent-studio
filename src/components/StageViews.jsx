@@ -603,7 +603,7 @@ export function PlanningStageView({ project, onSaveOutput, onRunStage, onNextSta
       {stageStatus === 'completed' && (
         <StageNextStepBar
           nextStageLabel="المخرج والأصول"
-          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'planning'}
+          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'director'}
           onNext={onNextStage}
           onApproveNext={onApproveNext}
           busy={!!actionBusy}
@@ -703,7 +703,7 @@ export function DirectorStageView({
       {stageStatus === 'completed' && (
         <StageNextStepBar
           nextStageLabel="الموشن جرافيك"
-          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'director'}
+          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'motion'}
           onNext={onNextStage}
           onApproveNext={onApproveNext}
           busy={!!actionBusy}
@@ -1195,7 +1195,7 @@ export function MotionStageView({
     {stageStatus === 'completed' && (
       <StageNextStepBar
         nextStageLabel="المونتاج والترجمة"
-        isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'motion'}
+        isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'montage'}
         onNext={onNextStage}
         onApproveNext={onApproveNext}
         busy={!!actionBusy}
@@ -1630,7 +1630,7 @@ export function MontageStageView({
       {stageStatus === 'completed' && (
         <StageNextStepBar
           nextStageLabel="الأغلفة والهوية"
-          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'montage'}
+          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'covers'}
           onNext={onNextStage}
           onApproveNext={onApproveNext}
           busy={!!actionBusy}
@@ -1835,7 +1835,7 @@ export function CoversStageView({
       {stageStatus === 'completed' && (
         <StageNextStepBar
           nextStageLabel="التصدير النهائي"
-          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'covers'}
+          isWaitingApproval={project.status === 'waiting_approval' && project.currentStage === 'export'}
           onNext={onNextStage}
           onApproveNext={onApproveNext}
           busy={!!actionBusy}
@@ -2039,7 +2039,7 @@ export function ExportStageView({ project, onReExport, onUpdateProject }) {
                   retention3s: rVal === '' ? null : Number(rVal),
                   completionRate: cVal === '' ? null : Number(cVal),
                 });
-                onProjectChange(updated);
+                onUpdateProject(updated);
               }}
               className="w-full py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-bold"
             >

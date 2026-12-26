@@ -57,7 +57,7 @@ test.describe('Core User Journey (Fake Providers)', () => {
     }
   });
 
-  test.fail('AUD-001: ExportStageView analytics save should not throw ReferenceError', async ({ page, request }) => {
+  test('AUD-001: ExportStageView analytics save should not throw ReferenceError', async ({ page, request }) => {
     const createRes = await request.post('/api/projects', {
       data: { title: '__e2e_aud001__', idea: 'اختبار خطأ التصدير', format: 'reels', targetDuration: 15 },
     });
@@ -77,7 +77,7 @@ test.describe('Core User Journey (Fake Providers)', () => {
     }
   });
 
-  test.fail('AUD-002: waiting_approval banner & StageNextStepBar should match completed stage', async ({ page, request }) => {
+  test('AUD-002: waiting_approval banner & StageNextStepBar should match completed stage', async ({ page, request }) => {
     const createRes = await request.post('/api/projects', {
       data: { title: '__e2e_aud002__', idea: 'اختبار بوابة الموافقة', format: 'reels', targetDuration: 15 },
     });
@@ -91,8 +91,8 @@ test.describe('Core User Journey (Fake Providers)', () => {
       await page.goto('/');
       await page.locator(`text=__e2e_aud002__`).first().click();
 
-      // In planning stage, StageNextStepBar should show approve button for the next stage (المخرج)
-      await expect(page.locator('button:has-text("اعتماد والانتقال")')).toBeVisible();
+      // Banner & StageNextStepBar should show approve button for the next stage (المخرج والأصول)
+      await expect(page.getByRole('button', { name: 'اعتماد والانتقال إلى المخرج والأصول' }).first()).toBeVisible();
     } finally {
       await request.delete(`/api/projects/${proj.id}`);
     }
