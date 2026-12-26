@@ -92,7 +92,11 @@ export async function synthGeminiTts(text, outPath, apiKey, options = {}) {
         const err = new Error(`Gemini TTS HTTP ${res.status}: ${errText.slice(0, 300)}`);
         if ((res.status === 429 || res.status >= 500) && attempt < maxAttempts) {
           lastError = err;
-          await sleep(1200 * attempt);
+          const retryMatch = errText.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/i);
+          const delayMs = res.status === 429
+            ? (retryMatch ? Math.ceil(Number(retryMatch[1]) * 1000) + 1500 : 18000 * attempt)
+            : 1500 * attempt;
+          await sleep(delayMs);
           continue;
         }
         throw err;
@@ -152,11 +156,14 @@ export async function generateVoiceoverForScenes({
   for (let i = 0; i < items.length; i++) {
     const item = items[i];
     if (!item.text) continue;
+    if (fs.existsSync(item.outPath) && fs.statSync(item.outPath).size > 1000) {
+      continue;
+    }
     try {
       await synthGeminiTts(item.text, item.outPath, apiKey, {
         voice: effectiveVoice,
         style: effectiveStyle,
-        maxAttempts: 3,
+        maxAttempts: 4,
       });
     } catch (err) {
       throw new Error(`فشل توليد الصوت للمشهد ${i + 1}: ${err.message}`);

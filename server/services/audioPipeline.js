@@ -24,6 +24,23 @@ export async function ensureProjectAudio(project, plan) {
 
   let voicePath = userAudioAsset ? path.join(DIRS.raw, userAudioAsset.name) : path.join(montageDir, 'voice.wav');
   let voiceUrl = userAudioAsset ? `/raw/${encodeURIComponent(userAudioAsset.name)}` : null;
+  const audioOutPath = path.join(montageDir, 'audio.mp3');
+
+  if (
+    !userAudioAsset &&
+    fs.existsSync(voicePath) &&
+    fs.statSync(voicePath).size > 1000 &&
+    fs.existsSync(audioOutPath) &&
+    fs.statSync(audioOutPath).size > 1000 &&
+    Array.isArray(plan.subtitleCues) &&
+    plan.subtitleCues.length > 0
+  ) {
+    return {
+      voiceUrl: `/projects/montage/${project.id}/voice.wav`,
+      audioUrl: `/projects/montage/${project.id}/audio.mp3`,
+      plan,
+    };
+  }
 
   if (!userAudioAsset && Array.isArray(plan.scenes) && plan.scenes.length > 0) {
     const settings = getSettings();
@@ -64,7 +81,6 @@ export async function ensureProjectAudio(project, plan) {
   }
   plan.subtitleCues = buildSubtitleCues(plan.scenes || [], whisperWords, 4);
 
-  const audioOutPath = path.join(montageDir, 'audio.mp3');
   const audioSettings = project.audioSettings || {};
   const mixedPath = await mixVoiceAndBgm({
     voicePath: voicePath && fs.existsSync(voicePath) ? voicePath : null,
