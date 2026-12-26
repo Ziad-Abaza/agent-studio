@@ -21,6 +21,14 @@ const TYPE_FILTERS = [
   { id: 'image', label: 'صور' },
 ];
 
+const ASSET_TYPES = [
+  { id: 'portrait', label: 'صورة شخصية (portrait)' },
+  { id: 'avatar', label: 'أفاتار (avatar)' },
+  { id: 'screenshot', label: 'لقطة شاشة (screenshot)' },
+  { id: 'logo', label: 'شعار (logo)' },
+  { id: 'photo', label: 'صورة عامة (photo)' },
+];
+
 export default function MediaLibraryPanel({
   assets,
   onAssetsUpdated,
@@ -33,6 +41,28 @@ export default function MediaLibraryPanel({
   const [uploading, setUploading] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const [deletingName, setDeletingName] = useState(null);
+  const [editingAsset, setEditingAsset] = useState(null);
+  const [metaDraft, setMetaDraft] = useState({ assetType: 'photo', description: '', tags: '' });
+
+  const startEditMeta = (asset) => {
+    setEditingAsset(asset.name);
+    setMetaDraft({
+      assetType: asset.assetType || 'photo',
+      description: asset.description || '',
+      tags: Array.isArray(asset.tags) ? asset.tags.join(', ') : '',
+    });
+  };
+
+  const saveMeta = async (name) => {
+    try {
+      const res = await api.updateAssetMeta(name, metaDraft);
+      onAssetsUpdated(res.assets);
+      setEditingAsset(null);
+      onNotify?.(`تم حفظ بيانات ${name}`, 'success');
+    } catch (e) {
+      onNotify?.(`تعذر حفظ البيانات: ${e.message}`, 'error');
+    }
+  };
 
   const handleFiles = async (fileList) => {
     if (!fileList?.length) return;
@@ -186,10 +216,76 @@ export default function MediaLibraryPanel({
                         <div className="text-xs font-bold text-white truncate" title={asset.name}>
                           {asset.name}
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500">{formatBytes(asset.size)}</div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          {formatBytes(asset.size)}
+                          {asset.width && asset.height ? ` · ${asset.width}×${asset.height}` : ''}
+                        </div>
                       </div>
                     </div>
+                    {asset.type === 'image' && (
+                      <button
+                        onClick={() => (editingAsset === asset.name ? setEditingAsset(null) : startEditMeta(asset))}
+                        className="px-2 py-1 rounded-lg bg-[#151B28] border border-[#222B3D] text-[10px] font-bold text-cyan-300 hover:bg-slate-800 shrink-0"
+                      >
+                        {asset.assetType || 'photo'}
+                      </button>
+                    )}
                   </div>
+
+                  {asset.type === 'image' && editingAsset === asset.name ? (
+                    <div className="space-y-2 p-2.5 rounded-xl bg-[#080A0F] border border-[#222B3D] text-xs">
+                      <select
+                        value={metaDraft.assetType}
+                        onChange={(e) => setMetaDraft({ ...metaDraft, assetType: e.target.value })}
+                        className="w-full rounded-lg bg-[#0E121B] border border-[#222B3D] px-2 py-1.5 text-xs text-white"
+                      >
+                        {ASSET_TYPES.map((t) => (
+                          <option key={t.id} value={t.id}>{t.label}</option>
+                        ))}
+                      </select>
+                      <input
+                        type="text"
+                        value={metaDraft.description}
+                        onChange={(e) => setMetaDraft({ ...metaDraft, description: e.target.value })}
+                        placeholder="وصف الأصل..."
+                        className="w-full rounded-lg bg-[#0E121B] border border-[#222B3D] px-2 py-1.5 text-xs text-white"
+                      />
+                      <input
+                        type="text"
+                        value={metaDraft.tags}
+                        onChange={(e) => setMetaDraft({ ...metaDraft, tags: e.target.value })}
+                        placeholder="الوسوم (مفصولة بفاصلة)..."
+                        className="w-full rounded-lg bg-[#0E121B] border border-[#222B3D] px-2 py-1.5 text-xs text-white"
+                      />
+                      <div className="flex gap-1.5">
+                        <button
+                          onClick={() => saveMeta(asset.name)}
+                          className="flex-1 py-1 rounded-lg bg-cyan-500 text-slate-950 font-bold text-[11px]"
+                        >
+                          حفظ
+                        </button>
+                        <button
+                          onClick={() => setEditingAsset(null)}
+                          className="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px]"
+                        >
+                          إلغاء
+                        </button>
+                      </div>
+                    </div>
+                  ) : asset.type === 'image' && (asset.description || asset.tags?.length > 0) ? (
+                    <div className="text-[11px] text-slate-400 space-y-1">
+                      {asset.description && <div className="truncate" title={asset.description}>{asset.description}</div>}
+                      {asset.tags?.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {asset.tags.slice(0, 4).map((t) => (
+                            <span key={t} className="px-1.5 py-0.5 rounded bg-[#151B28] text-[10px] text-slate-300">
+                              #{t}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
 
                   <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#222B3D]">
                     {activeProject && onToggleProjectAsset ? (

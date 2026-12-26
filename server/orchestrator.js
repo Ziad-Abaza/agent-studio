@@ -14,7 +14,7 @@ import { runDirectorAgent } from './agents/director.js';
 import { runAssetManagerAgent } from './agents/assetManager.js';
 import { runQaAgent } from './agents/qa.js';
 
-export const STAGE_ORDER = ['planning', 'motion', 'montage', 'covers', 'export'];
+export const STAGE_ORDER = ['planning', 'director', 'motion', 'montage', 'covers', 'export'];
 
 export const PRODUCTION_ORDER = [
   'research',
@@ -109,6 +109,7 @@ export {
 
 const STAGE_RUNNERS = {
   planning: runPlanningAgent,
+  director: runDirectorAgent,
   motion: runMotionAgent,
   montage: runMontageAgent,
   covers: runCoversAgent,
@@ -141,10 +142,12 @@ export function writeStageJson(projectId, stage, data) {
 
 function hydrateStagesFromDisk(project) {
   for (const s of STAGE_ORDER) {
+    if (!project.stages[s]) {
+      project.stages[s] = { status: 'pending', updatedAt: null, output: null, error: null };
+    }
     if (!project.stages[s]?.output) {
       const diskOut = readStageJson(project.id, s);
       if (diskOut) {
-        project.stages[s] = project.stages[s] || { status: 'completed', updatedAt: null, output: null, error: null };
         project.stages[s].output = diskOut;
       }
     }

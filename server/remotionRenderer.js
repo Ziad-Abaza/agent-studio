@@ -49,28 +49,31 @@ export async function renderWithRemotion({
     /\.(mp4|mov|webm|mkv)$/i.test(f) && fs.existsSync(path.join(DIRS.raw, path.basename(f)))
   );
 
-  const scenes = (plan?.scenes || []).map((s, idx) => {
+  // Use directed sub-shots (2-4s) when available, otherwise fall back to scenes
+  const timelineItems =
+    Array.isArray(plan?.shots) && plan.shots.length > 0
+      ? plan.shots
+      : plan?.scenes || [];
+
+  const scenes = timelineItems.map((s) => {
     let videoUrl = '';
     if (s.assetName && /\.(mp4|mov|webm|mkv)$/i.test(s.assetName)) {
       const safeName = path.basename(s.assetName);
       if (fs.existsSync(path.join(DIRS.raw, safeName))) {
         videoUrl = toLocalServerUrl(`raw/${encodeURIComponent(safeName)}`, port);
       }
-    } else if (selectedVideos.length > 0 && (s.visualType === 'product-showcase' || s.visualType === 'device-mockup' || s.visualType === 'hero-hook')) {
-      const picked = selectedVideos[idx % selectedVideos.length];
-      videoUrl = toLocalServerUrl(`raw/${encodeURIComponent(path.basename(picked))}`, port);
     }
 
     let imageUrl = '';
-    if (s.imageUrl) {
-      imageUrl = toLocalServerUrl(s.imageUrl, port);
-    } else if (s.resolvedImage && s.resolvedImage.startsWith('./assets/')) {
-      imageUrl = toLocalServerUrl(`projects/motion/${project.id}/assets/${path.basename(s.resolvedImage)}`, port);
-    } else if (s.assetName && /\.(png|jpe?g|webp|svg)$/i.test(s.assetName)) {
+    if (s.assetName && /\.(png|jpe?g|webp|svg)$/i.test(s.assetName)) {
       const safeName = path.basename(s.assetName);
       if (fs.existsSync(path.join(DIRS.raw, safeName))) {
         imageUrl = toLocalServerUrl(`raw/${encodeURIComponent(safeName)}`, port);
       }
+    } else if (s.imageUrl) {
+      imageUrl = toLocalServerUrl(s.imageUrl, port);
+    } else if (s.resolvedImage && s.resolvedImage.startsWith('./assets/')) {
+      imageUrl = toLocalServerUrl(`projects/motion/${project.id}/assets/${path.basename(s.resolvedImage)}`, port);
     }
 
     return {

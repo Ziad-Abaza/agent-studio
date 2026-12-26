@@ -332,9 +332,140 @@ export function saveBrandMd(brandData = {}) {
   return parseBrandMd();
 }
 
+const ASSETS_META_FILE = path.join(DIRS.raw, '.assets-meta.json');
+
+function readImageDimensions(filePath, ext) {
+  try {
+    const buf = fs.readFileSync(filePath);
+    if (ext === '.png' && buf.length >= 24 && buf.toString('ascii', 1, 4) === 'PNG') {
+      return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
+    }
+    if ((ext === '.jpg' || ext === '.jpeg') && buf.length >= 4 && buf[0] === 0xff && buf[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < buf.length) {
+        if (buf[i] !== 0xff) { i++; continue; }
+        const marker = buf[i + 1];
+        if (marker >= 0xc0 && marker <= 0xc3 && marker !== 0xc1 ? false : false) { /* noop */ }
+        if (marker === 0xc0 || marker === 0xc1 || marker === 0xc2) {
+          return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+        }
+        const segLen = buf.readUInt16BE(i + 2);
+        if (segLen < 2) break;
+        i += 2 + segLen;
+      }
+    }
+    if (ext === '.webp' && buf.length >= 30 && buf.toString('ascii', 0, 4) === 'RIFF') {
+      const chunk = buf.toString('ascii', 12, 16);
+      if (chunk === 'VP8 ' && buf.length >= 30) {
+        return { width: buf.readUInt16LE(26) & 0x3fff, height: buf.readUInt16LE(28) & 0x3fff };
+      }
+      if (chunk === 'VP8L' && buf.length >= 25) {
+        const b = buf.readUInt32LE(21);
+        return { width: (b & 0x3fff) + 1, height: ((b >> 14) & 0x3fff) + 1 };
+      }
+    }
+  } catch {
+    // ignore dimension parse errors
+  }
+  return { width: null, height: null };
+}
+
+export function getRawAssetsMeta() {
+  ensureDirs();
+  if (!fs.existsSync(ASSETS_META_FILE)) return {};
+  try {
+    return JSON.parse(fs.readFileSync(ASSETS_META_FILE, 'utf-8')) || {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveRawAssetsMeta(meta) {
+  ensureDirs();
+  fs.writeFileSync(ASSETS_META_FILE, JSON.stringify(meta || {}, null, 2), 'utf-8');
+  return meta;
+}
+
+export function inferAssetMetadata(name, type, dims = {}) {
+  const lower = String(name || '').toLowerCase();
+  if (type !== 'image') {
+    return { assetType: type, description: '', tags: [] };
+  }
+  if (/avatar|cartoon|illus|mascot/.test(lower)) {
+    return {
+      assetType: 'avatar',
+      description: 'أفاتار / صورة رمزية للشخصية',
+      tags: ['avatar', 'character'],
+    };
+  }
+  if (/logo|brand|mark|icon/.test(lower)) {
+    return {
+      assetType: 'logo',
+      description: 'شعار / لوجو',
+      tags: ['logo', 'brand'],
+    };
+  }
+  if (/screen|shot|ui|dash|web|app|site|coffee|takyif|batu|ramssko|project/.test(lower)) {
+    const tags = ['screenshot', 'project', 'ui'];
+    for (const kw of ['coffeeos', 'coffee', 'takyif', 'takyifzone', 'batu', 'ramssko', 'qivo', 'cemp']) {
+      if (lower.includes(kw)) tags.push(kw);
+    }
+    return {
+      assetType: 'screenshot',
+      description: `لقطة شاشة لواجهة مشروع (${name})`,
+      tags: [...new Set(tags)],
+    };
+  }
+  if (/photo|portrait|selfie|face|ziad|headshot/.test(lower)) {
+    return {
+      assetType: 'portrait',
+      description: 'صورة شخصية حقيقية',
+      tags: ['portrait', 'person', 'founder'],
+    };
+  }
+  const isWide = dims.width && dims.height && dims.width > dims.height * 1.15;
+  return {
+    assetType: isWide ? 'photo' : 'portrait',
+    description: isWide ? 'صورة فوتوغرافية' : 'صورة شخصية',
+    tags: [isWide ? 'photo' : 'portrait'],
+  };
+}
+
+export function updateRawAssetMeta(name, patch = {}) {
+  const safeName = path.basename(String(name || ''));
+  if (!safeName) return null;
+  const meta = getRawAssetsMeta();
+  const prev = meta[safeName] || {};
+  const allowedTypes = new Set(['portrait', 'avatar', 'screenshot', 'logo', 'photo', 'other']);
+  const next = {
+    ...prev,
+    ...(patch.assetType && allowedTypes.has(patch.assetType) ? { assetType: patch.assetType } : {}),
+    ...(patch.description !== undefined ? { description: String(patch.description).trim() } : {}),
+    ...(Array.isArray(patch.tags)
+      ? { tags: patch.tags.map((t) => String(t).trim()).filter(Boolean) }
+      : typeof patch.tags === 'string'
+        ? { tags: patch.tags.split(/[,،]+/).map((t) => t.trim()).filter(Boolean) }
+        : {}),
+    ...(patch.faceFocus && typeof patch.faceFocus === 'object'
+      ? {
+          faceFocus: {
+            x: Math.min(100, Math.max(0, Number(patch.faceFocus.x) || 50)),
+            y: Math.min(100, Math.max(0, Number(patch.faceFocus.y) || 20)),
+          },
+        }
+      : {}),
+  };
+  meta[safeName] = next;
+  saveRawAssetsMeta(meta);
+  return next;
+}
+
 export function listRawAssets() {
   ensureDirs();
-  const files = fs.readdirSync(DIRS.raw).filter((f) => f !== '.gitkeep' && f !== 'README.md');
+  const metaMap = getRawAssetsMeta();
+  const files = fs
+    .readdirSync(DIRS.raw)
+    .filter((f) => f !== '.gitkeep' && f !== 'README.md' && f !== '.assets-meta.json');
   return files.map((name) => {
     const fullPath = path.join(DIRS.raw, name);
     const stat = fs.statSync(fullPath);
@@ -344,11 +475,21 @@ export function listRawAssets() {
     else if (['.mp3', '.wav', '.m4a', '.aac', '.ogg'].includes(ext)) type = 'audio';
     else if (['.png', '.jpg', '.jpeg', '.webp', '.svg'].includes(ext)) type = 'image';
 
+    const dims = type === 'image' ? readImageDimensions(fullPath, ext) : { width: null, height: null };
+    const inferred = inferAssetMetadata(name, type, dims);
+    const saved = metaMap[name] || {};
+
     return {
       name,
       url: `/raw/${encodeURIComponent(name)}`,
       size: stat.size,
       type,
+      width: dims.width,
+      height: dims.height,
+      assetType: saved.assetType || inferred.assetType,
+      description: saved.description ?? inferred.description,
+      tags: Array.isArray(saved.tags) && saved.tags.length > 0 ? saved.tags : inferred.tags,
+      faceFocus: saved.faceFocus || (inferred.assetType === 'portrait' ? { x: 50, y: 18 } : { x: 50, y: 50 }),
       updatedAt: stat.mtime.toISOString(),
     };
   });
@@ -357,10 +498,15 @@ export function listRawAssets() {
 export function deleteRawAsset(name) {
   ensureDirs();
   const safeName = path.basename(String(name || ''));
-  if (!safeName || safeName === '.gitkeep' || safeName === 'README.md') return false;
+  if (!safeName || safeName === '.gitkeep' || safeName === 'README.md' || safeName === '.assets-meta.json') return false;
   const fullPath = resolveSafePath(DIRS.raw, safeName);
   if (fullPath && fs.existsSync(fullPath) && !fs.statSync(fullPath).isDirectory()) {
     fs.unlinkSync(fullPath);
+    const meta = getRawAssetsMeta();
+    if (meta[safeName]) {
+      delete meta[safeName];
+      saveRawAssetsMeta(meta);
+    }
     return true;
   }
   return false;
@@ -447,6 +593,7 @@ export function createProject(payload) {
     currentStage: 'planning',
     stages: {
       planning: { status: 'pending', updatedAt: null, output: null, error: null },
+      director: { status: 'pending', updatedAt: null, output: null, error: null },
       motion: { status: 'pending', updatedAt: null, output: null, error: null },
       montage: { status: 'pending', updatedAt: null, output: null, error: null },
       covers: { status: 'pending', updatedAt: null, output: null, error: null },

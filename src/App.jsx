@@ -13,6 +13,7 @@ import {
   Trash2,
   RefreshCw,
   FileText,
+  Film,
   Clapperboard,
   Captions,
   Image as ImageIcon,
@@ -47,6 +48,7 @@ import {
 
 const STAGES = [
   { id: 'planning', label: 'التخطيط والسيناريو', agent: 'وكيل التخطيط', icon: FileText },
+  { id: 'director', label: 'المخرج والأصول', agent: 'وكيل الإخراج', icon: Film },
   { id: 'motion', label: 'الموشن جرافيك', agent: 'وكيل الموشن', icon: Clapperboard },
   { id: 'montage', label: 'المونتاج والترجمة', agent: 'وكيل المونتاج', icon: Captions },
   { id: 'covers', label: 'الأغلفة والهوية', agent: 'وكيل الأغلفة', icon: ImageIcon },
@@ -791,6 +793,38 @@ export default function App() {
                   {/* Active Stage View */}
                   {activeStage === 'planning' && (
                     <PlanningStageView project={activeProject} onSaveOutput={handleSaveStageOutput} />
+                  )}
+                  {activeStage === 'director' && (
+                    <div className="space-y-4">
+                      {activeProject.stages?.director?.output ? (
+                        <>
+                          {activeProject.stages.director.output.missing_assets?.length > 0 && (
+                            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-200">
+                              <div className="font-bold mb-1">أصول مفقودة (missing_assets):</div>
+                              <ul className="list-disc pr-5 space-y-0.5">
+                                {activeProject.stages.director.output.missing_assets.map((m, i) => (
+                                  <li key={i}>{m}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            {(activeProject.stages.director.output.shots || []).map((sh, i) => (
+                              <div key={sh.id || i} className="rounded-xl bg-[#0E121B] border border-[#222B3D] p-3 text-xs space-y-1">
+                                <div className="flex items-center justify-between font-bold text-white">
+                                  <span>لقطة {i + 1}: {sh.title}</span>
+                                  <span className="font-mono text-cyan-400">{sh.startSec}s → {sh.endSec}s</span>
+                                </div>
+                                <div className="text-slate-400">الأصل: <span className="text-slate-200">{sh.assetName || 'قالب نصي مصمم'}</span> ({sh.assetType})</div>
+                                {sh.assetReason && <div className="text-[11px] text-slate-500">{sh.assetReason}</div>}
+                              </div>
+                            ))}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-xs text-slate-400">لم يتم تشغيل مرحلة المخرج البصري بعد.</div>
+                      )}
+                    </div>
                   )}
                   {activeStage === 'motion' && (
                     <MotionStageView

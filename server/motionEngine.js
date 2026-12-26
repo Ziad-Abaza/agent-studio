@@ -4,66 +4,64 @@ import {
   getMotionAssetsDir,
   syncLogoToAssets,
   syncRawImageToAssets,
-  generateSceneVisual,
 } from './media.js';
 import { buildSubtitleCues } from './stt.js';
+import { matchAssetsDeterministically } from './agents/assetManager.js';
 
 /**
- * Ensures every scene has a local relative visual asset (`./assets/...`)
- * that works in both HTTP iframe preview and headless file:// Chrome rendering.
+ * Ensures every scene/shot has a matched local relative visual asset (`./assets/...`)
+ * using deterministic metadata matching (no round-robin, no avatar fallback).
  */
 export async function prepareProjectVisualAssets(project, plan, onLog = null) {
   const assetsDir = getMotionAssetsDir(project.id);
   const logoUrl = syncLogoToAssets(project, assetsDir);
-  const autoGen = project.motionSettings?.autoGenerateImages !== false;
-
-  const selectedImages = (project.selectedAssets || []).filter((f) =>
-    /\.(png|jpe?g|webp|svg)$/i.test(f)
-  );
 
   const scenes = plan.scenes || [];
-  const enrichedScenes = [];
+  const { assignments, missingAssets } = matchAssetsDeterministically({
+    project,
+    shots: scenes.map((s, idx) => ({ ...s, sceneIndex: idx, isLastScene: idx === scenes.length - 1 })),
+  });
 
-  for (let i = 0; i < scenes.length; i++) {
-    const s = { ...scenes[i] };
-
-    // 1. Explicit per-scene raw asset
-    if (s.assetName) {
-      const rel = syncRawImageToAssets(s.assetName, assetsDir);
-      if (rel) s.resolvedImage = rel;
+  const enrichedScenes = scenes.map((orig, i) => {
+    const s = { ...orig };
+    const match = assignments[i] || {};
+    if (match.assetName) {
+      const rel = syncRawImageToAssets(match.assetName, assetsDir);
+      if (rel) {
+        s.assetName = match.assetName;
+        s.assetType = match.assetType;
+        s.assetWidth = match.width;
+        s.assetHeight = match.height;
+        s.assetReason = match.reason;
+        s.resolvedImage = rel;
+        s.imageUrl = `/projects/motion/${project.id}/assets/${path.basename(rel)}`;
+      }
+    } else {
+      s.assetName = '';
+      s.assetType = 'text-template';
+      s.useTextTemplate = true;
+      s.resolvedImage = '';
+      s.imageUrl = '';
+      s.assetReason = match.reason || '';
     }
+    return s;
+  });
 
-    // 2. Existing generated image on disk
-    if (!s.resolvedImage && s.imageUrl) {
-      const fileName = path.basename(s.imageUrl.split('?')[0]);
-      if (fs.existsSync(path.join(assetsDir, fileName))) {
-        s.resolvedImage = `./assets/${fileName}`;
+  if (Array.isArray(plan.shots)) {
+    for (const shot of plan.shots) {
+      if (shot.assetName) {
+        const rel = syncRawImageToAssets(shot.assetName, assetsDir);
+        if (rel) {
+          shot.resolvedImage = rel;
+          shot.imageUrl = `/projects/motion/${project.id}/assets/${path.basename(rel)}`;
+        }
       }
     }
+  }
 
-    // 3. Project-level selected image asset (round-robin)
-    if (!s.resolvedImage && selectedImages.length > 0) {
-      const picked = selectedImages[i % selectedImages.length];
-      const rel = syncRawImageToAssets(picked, assetsDir);
-      if (rel) s.resolvedImage = rel;
-    }
-
-    // 4. Generate AI image or procedural SVG illustration
-    if (!s.resolvedImage && autoGen) {
-      onLog?.(`توليد العنصر البصري للمشهد ${i + 1}: ${s.title}...`);
-      const gen = await generateSceneVisual({
-        project,
-        scene: s,
-        sceneIndex: i,
-        assetsDir,
-        forceAi: true,
-      });
-      s.resolvedImage = gen.relPath;
-      s.imageUrl = gen.publicUrl;
-      s.imageSource = gen.source;
-    }
-
-    enrichedScenes.push(s);
+  plan.missing_assets = missingAssets;
+  if (missingAssets.length > 0) {
+    onLog?.(`أصول مفقودة مسجلة في missing_assets: ${missingAssets.join('، ')}`);
   }
 
   return { logoUrl, scenes: enrichedScenes };

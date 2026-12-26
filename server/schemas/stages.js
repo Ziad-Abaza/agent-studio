@@ -11,9 +11,19 @@ export const SceneSchema = z.object({
   visualDirection: z.string().nullish().transform((v) => v ?? ''),
   imagePrompt: z.string().nullish().transform((v) => v ?? ''),
   statNumber: z.union([z.string(), z.number(), z.null()]).optional().default(null),
+  statPrefix: z.string().optional(),
+  statValue: z.number().nullable().optional(),
+  statSuffix: z.string().optional(),
   beforeText: z.string().nullish().transform((v) => v ?? undefined),
   afterText: z.string().nullish().transform((v) => v ?? undefined),
   assetName: z.string().nullish().transform((v) => v ?? undefined),
+  assetType: z.string().optional(),
+  assetWidth: z.number().nullable().optional(),
+  assetHeight: z.number().nullable().optional(),
+  assetReason: z.string().optional(),
+  useTextTemplate: z.boolean().optional(),
+  crop: z.any().optional(),
+  zoom: z.any().optional(),
   resolvedImage: z.string().optional(),
   imageUrl: z.string().optional(),
   imageSource: z.string().optional(),
@@ -25,8 +35,16 @@ export const PlanningOutputSchema = z.object({
   hook: z.string().min(1),
   totalDuration: z.number().positive(),
   scenes: z.array(SceneSchema).min(1),
+  shots: z.array(z.any()).optional(),
+  missing_assets: z.array(z.string()).optional(),
   generatedBy: z.string().optional(),
   subtitleCues: z.array(z.any()).optional(),
+});
+
+export const DirectorOutputSchema = z.object({
+  shots: z.array(z.any()).min(1),
+  missing_assets: z.array(z.string()).default([]),
+  shotCount: z.number().int().min(1),
 });
 
 export const MotionOutputSchema = z.object({
@@ -81,6 +99,7 @@ export const ExportOutputSchema = z.object({
 
 export const STAGE_SCHEMAS = {
   planning: PlanningOutputSchema,
+  director: DirectorOutputSchema,
   motion: MotionOutputSchema,
   montage: MontageOutputSchema,
   covers: CoversOutputSchema,

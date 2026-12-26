@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AbsoluteFill,
   Audio,
+  Easing,
   Img,
   OffthreadVideo,
   Sequence,
@@ -11,13 +12,74 @@ import {
   useVideoConfig,
 } from 'remotion';
 
-function shortText(str, maxWords = 5) {
-  const words = String(str || '')
+function shortText(str, maxWords = 8) {
+  const lines = String(str || '')
     .replace(/<[^>]+>/g, ' ')
-    .trim()
-    .split(/\s+/)
+    .split('\n')
+    .map((l) => l.trim())
     .filter(Boolean);
-  return words.slice(0, maxWords).join(' ');
+  let remaining = maxWords;
+  const out = [];
+  for (const line of lines) {
+    if (remaining <= 0) break;
+    const words = line.split(/\s+/).filter(Boolean).slice(0, remaining);
+    remaining -= words.length;
+    if (words.length > 0) out.push(words.join(' '));
+  }
+  return out.join('\n');
+}
+
+/**
+ * Isolates phone numbers (dir="ltr" + nowrap) and Latin/English segments (<bdi>)
+ * inside Arabic RTL headlines/CTAs, while preserving explicit line breaks.
+ */
+function renderBidiText(text) {
+  const lines = String(text || '').split('\n');
+  const tokenRegex = /(\+?\d[\d\s\-]{5,}\d|[A-Za-z0-9][A-Za-z0-9.+_-]*(?:\s+[A-Za-z0-9.+_-]+)*)/g;
+
+  return lines.map((line, li) => {
+    const parts = [];
+    let lastIdx = 0;
+    let match;
+    while ((match = tokenRegex.exec(line)) !== null) {
+      if (match.index > lastIdx) {
+        parts.push(line.slice(lastIdx, match.index));
+      }
+      const token = match[0];
+      const isPhone = /^\+?\d[\d\s\-]{5,}\d$/.test(token.trim());
+      if (isPhone) {
+        parts.push(
+          <span
+            key={`${li}-${match.index}`}
+            dir="ltr"
+            style={{
+              display: 'inline-block',
+              whiteSpace: 'nowrap',
+              unicodeBidi: 'isolate',
+            }}
+          >
+            {token}
+          </span>
+        );
+      } else {
+        parts.push(
+          <bdi key={`${li}-${match.index}`} dir="ltr" style={{ unicodeBidi: 'isolate' }}>
+            {token}
+          </bdi>
+        );
+      }
+      lastIdx = match.index + token.length;
+    }
+    if (lastIdx < line.length) {
+      parts.push(line.slice(lastIdx));
+    }
+    return (
+      <React.Fragment key={li}>
+        {parts}
+        {li < lines.length - 1 && <br />}
+      </React.Fragment>
+    );
+  });
 }
 
 /**
@@ -29,25 +91,54 @@ function SceneMedia({ scene, accent, localFrame = 0, durFrames = 90, style = {} 
   const zoomCfg = scene.zoom || {};
   const fromScale = Number(zoomCfg.fromScale || 1);
   const toScale = Number(zoomCfg.toScale || (scene.videoUrl ? 1.12 : 1.06));
-  const scale = interpolate(progress, [0, 1], [fromScale, toScale], { extrapolateRight: 'clamp' });
-  const focusX = Number(zoomCfg.focusX ?? 50);
-  const focusY = Number(zoomCfg.focusY ?? 50);
+  const scale = interpolate(progress, [0, 1], [fromScale, toScale], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+    easing: Easing.bezier(0.33, 0.0, 0.67, 1),
+  });
+  const focusX = interpolate(
+    progress,
+    [0, 1],
+    [Number(zoomCfg.fromFocusX ?? zoomCfg.focusX ?? 50), Number(zoomCfg.toFocusX ?? zoomCfg.focusX ?? 50)],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+  );
+  const focusY = interpolate(
+    progress,
+    [0, 1],
+    [Number(zoomCfg.fromFocusY ?? zoomCfg.focusY ?? 50), Number(zoomCfg.toFocusY ?? zoomCfg.focusY ?? 50)],
+    { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }
+  );
 
   const crop = scene.crop || {};
-  const objPos = crop.position || `${focusX}% ${focusY}%`;
+  const isScreenshot = scene.assetType === 'screenshot';
+  const isPortrait = scene.assetType === 'portrait' || scene.assetType === 'photo';
+  const objFit = crop.fit || (isScreenshot ? 'contain' : 'cover');
+  const objPos = crop.position || (isPortrait ? '50% 18%' : `${focusX}% ${focusY}%`);
 
   const clickPt = scene.clickPoint || null;
   const clickStart = clickPt ? Math.round((clickPt.startPct ?? 0.35) * durFrames) : -1;
   const clickAge = clickPt && localFrame >= clickStart ? localFrame - clickStart : -1;
-  const rippleScale = clickAge >= 0 ? interpolate(clickAge % 24, [0, 23], [0.4, 2.2]) : 0;
-  const rippleOpacity = clickAge >= 0 ? interpolate(clickAge % 24, [0, 23], [0.95, 0]) : 0;
+  const rippleScale =
+    clickAge >= 0
+      ? interpolate(clickAge % 24, [0, 23], [0.4, 2.2], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : 0;
+  const rippleOpacity =
+    clickAge >= 0
+      ? interpolate(clickAge % 24, [0, 23], [0.95, 0], {
+          extrapolateLeft: 'clamp',
+          extrapolateRight: 'clamp',
+        })
+      : 0;
 
   const mediaStyle = {
     width: '100%',
     height: '100%',
-    objectFit: crop.fit || 'cover',
+    objectFit: objFit,
     objectPosition: objPos,
-    transform: `scale(${scale})`,
+    scale: String(scale),
     transformOrigin: `${focusX}% ${focusY}%`,
     ...style,
   };
@@ -120,36 +211,39 @@ function SceneMedia({ scene, accent, localFrame = 0, durFrames = 90, style = {} 
  * Template 1: خطاف (Hero Hook)
  */
 function HeroHookTemplate({ scene, colors, isYoutube, enter, localFrame, durFrames }) {
-  const headline = shortText(scene.text || scene.onScreenText || scene.title, 5);
+  const headline = shortText(scene.text || scene.onScreenText || scene.title, 8);
   const hasMedia = Boolean(scene.videoUrl || scene.imageUrl);
+  const isPortrait = scene.assetType === 'portrait' || scene.assetType === 'photo';
+  const mediaWidth = isYoutube ? 980 : isPortrait ? 820 : 940;
+  const mediaHeight = isYoutube ? 460 : isPortrait ? 860 : 680;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 28, width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32, width: '100%' }}>
       <h1
         style={{
           fontSize: isYoutube ? 78 : 88,
           fontWeight: 900,
-          lineHeight: 1.2,
+          lineHeight: 1.24,
           textAlign: 'center',
           color: colors.textPrimary,
           textShadow: '0 12px 36px rgba(0,0,0,0.55)',
-          transform: `translateY(${(1 - enter) * 32}px)`,
+          translate: `0px ${(1 - enter) * 32}px`,
           opacity: enter,
           margin: 0,
         }}
       >
-        {headline}
+        {renderBidiText(headline)}
       </h1>
       {hasMedia && (
         <div
           style={{
-            width: isYoutube ? 980 : 920,
-            height: isYoutube ? 440 : 580,
-            borderRadius: 32,
+            width: mediaWidth,
+            height: mediaHeight,
+            borderRadius: 36,
             overflow: 'hidden',
             border: `2px solid ${colors.accent}66`,
             boxShadow: '0 30px 90px rgba(0,0,0,0.55)',
-            transform: `scale(${0.94 + 0.06 * enter})`,
+            scale: String(0.94 + 0.06 * enter),
             opacity: enter,
           }}
         >
@@ -161,32 +255,112 @@ function HeroHookTemplate({ scene, colors, isYoutube, enter, localFrame, durFram
 }
 
 /**
- * Template 2: شرح شاشة (Screen Guide with crop, zoom & click highlight)
+ * Template 2: شرح شاشة (Screen Guide with full screenshot fit, smooth zoom & designed text fallback)
  */
 function ScreenGuideTemplate({ scene, colors, isYoutube, enter, localFrame, durFrames }) {
-  const headline = shortText(scene.text || scene.onScreenText || scene.title, 5);
-  const stepLabel = shortText(scene.stepLabel || scene.motion || '', 5);
+  const headline = shortText(scene.text || scene.onScreenText || scene.title, 8);
+  const hasMedia = Boolean(scene.videoUrl || scene.imageUrl);
+  const isScreenshot = scene.assetType === 'screenshot';
+  const isPortrait = scene.assetType === 'portrait' || scene.assetType === 'photo';
+  const stepLabel = shortText(scene.stepLabel || '', 5);
+
+  // Designed text/feature card when no screenshot/media is available
+  if (!hasMedia) {
+    const subLines = String(scene.narration || scene.visualDirection || '')
+      .split(/[،.؛\n]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length > 4)
+      .slice(0, 3);
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 36, width: '100%' }}>
+        <h1
+          style={{
+            fontSize: isYoutube ? 72 : 82,
+            fontWeight: 900,
+            lineHeight: 1.25,
+            textAlign: 'center',
+            color: colors.textPrimary,
+            margin: 0,
+            opacity: enter,
+          }}
+        >
+          {renderBidiText(headline)}
+        </h1>
+        <div
+          style={{
+            width: isYoutube ? 1160 : 940,
+            padding: isYoutube ? '44px 52px' : '48px 44px',
+            borderRadius: 36,
+            background: `linear-gradient(155deg, ${colors.accent}18, rgba(15,23,42,0.85))`,
+            border: `2px solid ${colors.accent}77`,
+            boxShadow: '0 28px 80px rgba(0,0,0,0.55)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 24,
+            opacity: enter,
+            translate: `0px ${(1 - enter) * 24}px`,
+          }}
+        >
+          {(subLines.length > 0 ? subLines : [scene.onScreenText || scene.title]).map((pt, idx) => {
+            const activeBullet = (scene.subShotIndex ?? 0) % Math.max(1, subLines.length);
+            const isHighlighted = idx === activeBullet;
+            return (
+              <div
+                key={idx}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 20,
+                  padding: '22px 28px',
+                  borderRadius: 24,
+                  background: isHighlighted ? `${colors.accent}22` : 'rgba(255,255,255,0.05)',
+                  border: isHighlighted ? `1.5px solid ${colors.accent}` : '1px solid rgba(255,255,255,0.1)',
+                  fontSize: isYoutube ? 34 : 40,
+                  fontWeight: 800,
+                  color: colors.textPrimary,
+                  lineHeight: 1.35,
+                }}
+              >
+                <span
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: '50%',
+                    background: isHighlighted ? colors.accent : 'rgba(255,255,255,0.35)',
+                    boxShadow: isHighlighted ? `0 0 16px ${colors.accent}` : 'none',
+                    flexShrink: 0,
+                  }}
+                />
+                <span>{renderBidiText(pt)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 24, width: '100%' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 28, width: '100%' }}>
       <h1
         style={{
-          fontSize: isYoutube ? 64 : 74,
+          fontSize: isYoutube ? 68 : 78,
           fontWeight: 900,
-          lineHeight: 1.2,
+          lineHeight: 1.24,
           textAlign: 'center',
           color: colors.textPrimary,
           margin: 0,
           opacity: enter,
         }}
       >
-        {headline}
+        {renderBidiText(headline)}
       </h1>
       <div
         style={{
-          width: isYoutube ? 1160 : 930,
-          height: isYoutube ? 520 : 620,
-          borderRadius: 28,
+          width: isYoutube ? 1200 : isPortrait ? 820 : 960,
+          height: isYoutube ? 560 : isPortrait ? 820 : 760,
+          borderRadius: 32,
           overflow: 'hidden',
           border: `2px solid ${colors.accent}77`,
           background: '#080C16',
@@ -194,32 +368,34 @@ function ScreenGuideTemplate({ scene, colors, isYoutube, enter, localFrame, durF
           display: 'flex',
           flexDirection: 'column',
           opacity: enter,
-          transform: `translateY(${(1 - enter) * 24}px)`,
+          translate: `0px ${(1 - enter) * 24}px`,
         }}
       >
-        <div
-          style={{
-            height: 40,
-            background: 'rgba(255,255,255,0.06)',
-            borderBottom: '1px solid rgba(255,255,255,0.1)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0 18px',
-            direction: 'ltr',
-          }}
-        >
-          <div style={{ display: 'flex', gap: 8 }}>
-            <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#EF4444' }} />
-            <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#F59E0B' }} />
-            <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#10B981' }} />
+        {isScreenshot && (
+          <div
+            style={{
+              height: 40,
+              background: 'rgba(255,255,255,0.06)',
+              borderBottom: '1px solid rgba(255,255,255,0.1)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '0 18px',
+              direction: 'ltr',
+            }}
+          >
+            <div style={{ display: 'flex', gap: 8 }}>
+              <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#EF4444' }} />
+              <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#F59E0B' }} />
+              <span style={{ width: 11, height: 11, borderRadius: '50%', background: '#10B981' }} />
+            </div>
+            {stepLabel && (
+              <span style={{ fontSize: 18, fontWeight: 700, color: colors.textSecondary, direction: 'rtl' }}>
+                {stepLabel}
+              </span>
+            )}
           </div>
-          {stepLabel && (
-            <span style={{ fontSize: 18, fontWeight: 700, color: colors.textSecondary, direction: 'rtl' }}>
-              {stepLabel}
-            </span>
-          )}
-        </div>
+        )}
         <div style={{ flex: 1, overflow: 'hidden' }}>
           <SceneMedia scene={scene} accent={colors.accent} localFrame={localFrame} durFrames={durFrames} />
         </div>
@@ -249,7 +425,7 @@ function ComparisonTemplate({ scene, colors, isYoutube, enter }) {
           gap: 24,
           width: isYoutube ? 1320 : 900,
           opacity: enter,
-          transform: `scale(${0.95 + 0.05 * enter})`,
+          scale: String(0.95 + 0.05 * enter),
         }}
       >
         <div
@@ -310,29 +486,40 @@ function ComparisonTemplate({ scene, colors, isYoutube, enter }) {
 }
 
 /**
- * Template 4: رقم (Stat Number)
+ * Template 4: رقم (Stat Number with separate prefix, animated value, and suffix)
  */
 function StatNumberTemplate({ scene, colors, fonts, isYoutube, enter, localFrame, fps }) {
-  const headline = shortText(scene.text || scene.onScreenText || scene.title, 5);
-  const rawStat = String(scene.statNumber || '3X');
-  const progress = Math.min(1, localFrame / Math.max(1, fps * 0.9));
-  const numMatch = rawStat.match(/(\d+)/);
-  const displayStat = numMatch
-    ? rawStat.replace(numMatch[1], String(Math.round(Number(numMatch[1]) * progress)))
-    : rawStat;
+  const rawStat = String(scene.statNumber ?? '3X').trim();
+  const numMatch = rawStat.match(/^([+<>~]?)(\d+(?:\.\d+)?)(.*)$/);
+  const prefix = scene.statPrefix !== undefined ? scene.statPrefix : (numMatch?.[1] || '');
+  const targetVal = scene.statValue != null ? Number(scene.statValue) : Number(numMatch?.[2] || 0);
+  const suffix = scene.statSuffix !== undefined ? scene.statSuffix : (numMatch?.[3] || '');
+
+  const rawHeadline = shortText(scene.text || scene.onScreenText || scene.title, 8);
+  const headline = targetVal
+    ? rawHeadline
+        .replace(new RegExp(`[+<>~]?\\s*${targetVal}\\s*`, 'g'), ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    : rawHeadline;
+
+  const progress = scene.isContinuation || (scene.subShotIndex ?? 0) > 0
+    ? 1
+    : Math.min(1, localFrame / Math.max(1, fps * 0.9));
+  const animatedVal = Math.round(targetVal * progress);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 32, width: '100%' }}>
-      <h1 style={{ fontSize: isYoutube ? 68 : 76, fontWeight: 900, textAlign: 'center', margin: 0, opacity: enter }}>
-        {headline}
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 40, width: '100%' }}>
+      <h1 style={{ fontSize: isYoutube ? 72 : 82, fontWeight: 900, textAlign: 'center', margin: 0, opacity: enter }}>
+        {renderBidiText(headline)}
       </h1>
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '44px 64px',
-          borderRadius: 36,
+          padding: '56px 84px',
+          borderRadius: 40,
           background: 'rgba(255,255,255,0.06)',
           border: `2px solid ${colors.accent}66`,
           boxShadow: `0 24px 70px ${colors.accent}22`,
@@ -340,16 +527,20 @@ function StatNumberTemplate({ scene, colors, fonts, isYoutube, enter, localFrame
         }}
       >
         <div
+          dir="ltr"
           style={{
             fontFamily: fonts?.latin || 'JetBrains Mono',
-            fontSize: isYoutube ? 116 : 128,
+            fontSize: isYoutube ? 136 : 164,
             fontWeight: 900,
             color: colors.accent,
             textShadow: `0 0 40px ${colors.accent}66`,
-            direction: 'ltr',
+            whiteSpace: 'nowrap',
+            unicodeBidi: 'isolate',
           }}
         >
-          {displayStat}
+          {prefix}
+          {animatedVal}
+          {suffix}
         </div>
       </div>
     </div>
@@ -360,58 +551,95 @@ function StatNumberTemplate({ scene, colors, fonts, isYoutube, enter, localFrame
  * Template 5: خاتمة (CTA Outro)
  */
 function CtaOutroTemplate({ scene, colors, ctaText, isYoutube, enter }) {
-  const headline = shortText(scene.text || scene.onScreenText || scene.title, 5);
+  const headline = shortText(scene.text || scene.onScreenText || scene.title, 8);
+  const hasPortrait = Boolean(scene.imageUrl) && (scene.assetType === 'portrait' || scene.assetType === 'photo');
   return (
     <div
       style={{
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
-        gap: 28,
-        padding: '56px 64px',
+        gap: 32,
+        padding: isYoutube ? '56px 64px' : '64px 48px',
         borderRadius: 40,
         background: `linear-gradient(155deg, ${colors.accent}22, rgba(255,255,255,0.04))`,
         border: `2px solid ${colors.accent}`,
         boxShadow: `0 30px 90px ${colors.accent}33`,
-        maxWidth: isYoutube ? 1040 : 900,
+        maxWidth: isYoutube ? 1080 : 940,
+        width: '100%',
         textAlign: 'center',
         opacity: enter,
-        transform: `scale(${0.92 + 0.08 * enter})`,
+        scale: String(0.92 + 0.08 * enter),
       }}
     >
-      <h1 style={{ fontSize: isYoutube ? 68 : 76, fontWeight: 900, margin: 0, color: colors.textPrimary }}>
-        {headline}
+      {hasPortrait && (
+        <div
+          style={{
+            width: isYoutube ? 160 : 210,
+            height: isYoutube ? 160 : 210,
+            borderRadius: '50%',
+            overflow: 'hidden',
+            border: `3px solid ${colors.accent}`,
+            boxShadow: `0 12px 36px ${colors.accent}44`,
+          }}
+        >
+          <Img
+            src={scene.imageUrl}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: scene.crop?.position || '50% 18%',
+            }}
+          />
+        </div>
+      )}
+      <h1 style={{ fontSize: isYoutube ? 72 : 82, fontWeight: 900, margin: 0, color: colors.textPrimary, lineHeight: 1.25 }}>
+        {renderBidiText(headline)}
       </h1>
       <div
         style={{
-          padding: '18px 44px',
+          padding: '22px 44px',
           borderRadius: 999,
           background: colors.accent,
           color: colors.primary,
           fontSize: isYoutube ? 34 : 38,
           fontWeight: 900,
+          lineHeight: 1.35,
         }}
       >
-        {ctaText}
+        {renderBidiText(ctaText)}
       </div>
     </div>
   );
 }
 
-function SceneRenderer({ scene, idx, colors, fonts, ctaText, showSceneBadge, isYoutube, durFrames }) {
+function SceneRenderer({ scene, colors, fonts, ctaText, isYoutube, durFrames, nextIsContinuation }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const enter = spring({ frame, fps, config: { damping: 14, stiffness: 140 } });
+  const rawEnter = spring({ frame, fps, config: { damping: 18, stiffness: 160 } });
+  const enter = scene.isContinuation ? 1 : rawEnter;
+
+  const fadeIn = scene.isContinuation
+    ? 1
+    : interpolate(frame, [0, 7], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const fadeOut = nextIsContinuation
+    ? 1
+    : interpolate(frame, [Math.max(1, durFrames - 7), Math.max(2, durFrames)], [1, 0], {
+        extrapolateLeft: 'clamp',
+        extrapolateRight: 'clamp',
+      });
+  const sceneOpacity = Math.min(fadeIn, fadeOut);
 
   const tpl = scene.template || scene.visualType || 'hero-hook';
-  const badge = shortText(scene.title || `مشهد ${idx + 1}`, 4);
 
   return (
     <AbsoluteFill
       style={{
         justifyContent: 'center',
         alignItems: 'center',
-        padding: isYoutube ? '110px 90px 160px' : '150px 56px 340px',
+        padding: isYoutube ? '100px 80px 150px' : '115px 52px 310px',
+        opacity: sceneOpacity,
       }}
     >
       <div
@@ -425,23 +653,6 @@ function SceneRenderer({ scene, idx, colors, fonts, ctaText, showSceneBadge, isY
           gap: 24,
         }}
       >
-        {showSceneBadge && tpl !== 'cta-outro' && (
-          <div
-            style={{
-              padding: '8px 26px',
-              borderRadius: 999,
-              background: `${colors.accent}22`,
-              border: `2px solid ${colors.accent}`,
-              color: colors.accent,
-              fontSize: isYoutube ? 24 : 28,
-              fontWeight: 800,
-              opacity: enter,
-            }}
-          >
-            {badge}
-          </div>
-        )}
-
         {tpl === 'comparison' || tpl === 'before-after' ? (
           <ComparisonTemplate scene={scene} colors={colors} isYoutube={isYoutube} enter={enter} />
         ) : tpl === 'stat-number' || tpl === 'stat-counter' ? (
@@ -480,6 +691,135 @@ function SceneRenderer({ scene, idx, colors, fonts, ctaText, showSceneBadge, isY
   );
 }
 
+function AnimatedGridOverlay() {
+  const frame = useCurrentFrame();
+  return (
+    <AbsoluteFill
+      style={{
+        backgroundImage:
+          'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
+        backgroundSize: '68px 68px',
+        translate: `0px ${(frame * 0.6) % 68}px`,
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
+
+function SceneCounter({ scenes }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const currentSec = frame / fps;
+  const activeSceneIdx = Math.max(
+    0,
+    scenes.findIndex((s) => currentSec >= s.startSec && currentSec < s.endSec)
+  );
+  return (
+    <span dir="ltr" style={{ display: 'inline-block', unicodeBidi: 'isolate', whiteSpace: 'nowrap' }}>
+      {String(activeSceneIdx + 1).padStart(2, '0')} / {String(Math.max(1, scenes.length)).padStart(2, '0')}
+    </span>
+  );
+}
+
+function CaptionOverlay({ subtitleCues, colors, isYoutube }) {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const currentSec = frame / fps;
+  const currentMs = currentSec * 1000;
+
+  const activeCue =
+    subtitleCues.find((c) => {
+      const start = c.startMs != null ? c.startMs : (c.start ?? 0) * 1000;
+      const end = c.endMs != null ? c.endMs : (c.end ?? 0) * 1000;
+      return currentMs >= start && currentMs <= end;
+    }) || null;
+
+  if (!activeCue || !activeCue.text) return null;
+
+  const cueStartSec = activeCue.startMs != null ? activeCue.startMs / 1000 : Number(activeCue.start ?? 0);
+  const cueEndSec = activeCue.endMs != null ? activeCue.endMs / 1000 : Number(activeCue.end ?? cueStartSec + 0.5);
+  const cueWords = activeCue.text.split(/\s+/).filter(Boolean);
+
+  let activeWordIdx = 0;
+  if (Array.isArray(activeCue.words) && activeCue.words.length === cueWords.length) {
+    const found = activeCue.words.findIndex((w) => currentSec >= w.start && currentSec <= w.end);
+    if (found !== -1) activeWordIdx = found;
+    else {
+      const passed = activeCue.words.filter((w) => currentSec >= w.start).length;
+      activeWordIdx = Math.min(cueWords.length - 1, Math.max(0, passed - 1));
+    }
+  } else {
+    const cueDur = Math.max(0.2, cueEndSec - cueStartSec);
+    const p = Math.min(1, Math.max(0, (currentSec - cueStartSec) / cueDur));
+    activeWordIdx = Math.min(cueWords.length - 1, Math.floor(p * cueWords.length));
+  }
+
+  return (
+    <div
+      dir="rtl"
+      style={{
+        position: 'absolute',
+        bottom: isYoutube ? 72 : 280,
+        left: isYoutube ? 120 : 72,
+        right: isYoutube ? 120 : 72,
+        display: 'flex',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        gap: '8px 12px',
+        zIndex: 40,
+        unicodeBidi: 'plaintext',
+      }}
+    >
+      {cueWords.map((word, wi) => {
+        const isActive = wi === activeWordIdx;
+        return (
+          <span
+            key={wi}
+            style={{
+              fontSize: isYoutube ? 44 : 52,
+              fontWeight: 900,
+              padding: '4px 12px',
+              borderRadius: 14,
+              color: isActive ? '#0F172A' : '#FFFFFF',
+              background: isActive ? colors.accent : 'rgba(15,23,42,0.45)',
+              textShadow: isActive
+                ? 'none'
+                : '0 4px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000',
+              scale: isActive ? '1.08' : '1',
+            }}
+          >
+            {word}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+function ProgressBar({ accent }) {
+  const frame = useCurrentFrame();
+  const { durationInFrames } = useVideoConfig();
+  const progressPct = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 100], {
+    extrapolateLeft: 'clamp',
+    extrapolateRight: 'clamp',
+  });
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        height: 10,
+        background: 'rgba(255,255,255,0.1)',
+        zIndex: 50,
+      }}
+    >
+      <div style={{ height: '100%', width: `${progressPct}%`, background: accent }} />
+    </div>
+  );
+}
+
 export const StudioVideo = ({
   channelName,
   ctaText,
@@ -492,27 +832,14 @@ export const StudioVideo = ({
   scenes,
   subtitleCues,
 }) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height, durationInFrames } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const isYoutube = width > height;
-  const currentSec = frame / fps;
 
   const isMinimal = motionSettings?.theme === 'minimal';
   const showLogo = renderSettings?.showLogo !== false;
   const burnSubtitles = renderSettings?.burnSubtitles !== false;
   const showProgressBar = motionSettings?.showProgressBar !== false;
   const showSceneBadge = motionSettings?.showSceneBadge !== false;
-
-  const activeSceneIdx = Math.max(
-    0,
-    scenes.findIndex((s) => currentSec >= s.startSec && currentSec < s.endSec)
-  );
-  const activeCue =
-    subtitleCues.find((c) => currentSec >= c.start && currentSec <= c.end) || null;
-
-  const progressPct = interpolate(frame, [0, Math.max(1, durationInFrames - 1)], [0, 100], {
-    extrapolateRight: 'clamp',
-  });
 
   return (
     <AbsoluteFill
@@ -526,17 +853,7 @@ export const StudioVideo = ({
         overflow: 'hidden',
       }}
     >
-      {!isMinimal && (
-        <AbsoluteFill
-          style={{
-            backgroundImage:
-              'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
-            backgroundSize: '68px 68px',
-            transform: `translateY(${(frame * 0.6) % 68}px)`,
-            pointerEvents: 'none',
-          }}
-        />
-      )}
+      {!isMinimal && <AnimatedGridOverlay />}
 
       {/* Brand Bar */}
       <div
@@ -590,7 +907,7 @@ export const StudioVideo = ({
             color: colors.textSecondary,
           }}
         >
-          {String(activeSceneIdx + 1).padStart(2, '0')} / {String(Math.max(1, scenes.length)).padStart(2, '0')}
+          <SceneCounter scenes={scenes} />
         </div>
       </div>
 
@@ -610,83 +927,19 @@ export const StudioVideo = ({
               showSceneBadge={showSceneBadge}
               isYoutube={isYoutube}
               durFrames={durFrames}
+              nextIsContinuation={Boolean(scenes[idx + 1]?.isContinuation)}
             />
           </Sequence>
         );
       })}
 
       {/* Word-highlighted short captions (2..4 words, inside safe zone) */}
-      {burnSubtitles && activeCue && activeCue.text && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: isYoutube ? 72 : 280,
-            left: isYoutube ? 120 : 72,
-            right: isYoutube ? 120 : 72,
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: '8px 12px',
-            zIndex: 40,
-          }}
-        >
-          {(() => {
-            const cueWords = activeCue.text.split(/\s+/).filter(Boolean);
-            let activeWordIdx = 0;
-            if (Array.isArray(activeCue.words) && activeCue.words.length === cueWords.length) {
-              const found = activeCue.words.findIndex((w) => currentSec >= w.start && currentSec <= w.end);
-              if (found !== -1) activeWordIdx = found;
-              else {
-                const passed = activeCue.words.filter((w) => currentSec >= w.start).length;
-                activeWordIdx = Math.min(cueWords.length - 1, Math.max(0, passed - 1));
-              }
-            } else {
-              const cueDur = Math.max(0.2, activeCue.end - activeCue.start);
-              const p = Math.min(1, Math.max(0, (currentSec - activeCue.start) / cueDur));
-              activeWordIdx = Math.min(cueWords.length - 1, Math.floor(p * cueWords.length));
-            }
-            return cueWords.map((word, wi) => {
-              const isActive = wi === activeWordIdx;
-              return (
-                <span
-                  key={wi}
-                  style={{
-                    fontSize: isYoutube ? 44 : 52,
-                    fontWeight: 900,
-                    padding: '4px 12px',
-                    borderRadius: 14,
-                    color: isActive ? '#0F172A' : '#FFFFFF',
-                    background: isActive ? colors.accent : 'transparent',
-                    textShadow: isActive
-                      ? 'none'
-                      : '0 4px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000',
-                    transform: isActive ? 'scale(1.08)' : 'scale(1)',
-                  }}
-                >
-                  {word}
-                </span>
-              );
-            });
-          })()}
-        </div>
+      {burnSubtitles && (
+        <CaptionOverlay subtitleCues={subtitleCues} colors={colors} isYoutube={isYoutube} />
       )}
 
       {/* Progress Bar */}
-      {showProgressBar && (
-        <div
-          style={{
-            position: 'absolute',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            height: 10,
-            background: 'rgba(255,255,255,0.1)',
-            zIndex: 50,
-          }}
-        >
-          <div style={{ height: '100%', width: `${progressPct}%`, background: colors.accent }} />
-        </div>
-      )}
+      {showProgressBar && <ProgressBar accent={colors.accent} />}
 
       {/* Audio Track */}
       {audioUrl ? <Audio src={audioUrl} /> : null}

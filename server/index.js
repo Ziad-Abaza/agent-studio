@@ -14,6 +14,7 @@ import {
   parseBrandMd,
   saveBrandMd,
   listRawAssets,
+  updateRawAssetMeta,
   deleteRawAsset,
   listProjects,
   getProject,
@@ -164,7 +165,27 @@ app.get('/api/assets', (_req, res) => {
 });
 
 app.post('/api/assets/upload', rateLimit(20, 60_000), upload.array('files', 10), (req, res) => {
-  res.json({ uploaded: req.files?.map((f) => f.filename) || [], assets: listRawAssets() });
+  const uploadedNames = req.files?.map((f) => f.filename) || [];
+  const current = listRawAssets();
+  for (const name of uploadedNames) {
+    const asset = current.find((a) => a.name === name);
+    if (asset && asset.type === 'image') {
+      updateRawAssetMeta(name, {
+        assetType: asset.assetType,
+        description: asset.description,
+        tags: asset.tags,
+        faceFocus: asset.faceFocus,
+      });
+    }
+  }
+  res.json({ uploaded: uploadedNames, assets: listRawAssets() });
+});
+
+app.patch('/api/assets/:name', (req, res) => {
+  const name = decodeURIComponent(req.params.name);
+  const updated = updateRawAssetMeta(name, req.body || {});
+  if (!updated) return res.status(400).json({ error: 'Invalid asset name' });
+  res.json({ updated, assets: listRawAssets() });
 });
 
 app.delete('/api/assets/:name', (req, res) => {

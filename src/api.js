@@ -23,6 +23,8 @@ export const api = {
     if (!res.ok) throw new Error('Upload failed');
     return res.json();
   },
+  updateAssetMeta: (name, data) =>
+    request(`/api/assets/${encodeURIComponent(name)}`, { method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(data) }),
   deleteAsset: (name) => request(`/api/assets/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   getProjects: () => request('/api/projects'),
   getProject: (id) => request(`/api/projects/${id}`),
