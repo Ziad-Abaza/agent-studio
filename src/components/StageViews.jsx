@@ -41,7 +41,6 @@ import {
   FPS_OPTIONS,
   MOTION_THEMES,
   TTS_VOICES,
-  TTS_RATES,
   BGM_PRESETS,
   VISUAL_TYPES,
   formatTimecode,
@@ -744,9 +743,6 @@ export function MotionStageView({
       showSceneBadge: true,
     }
   );
-  const [code, setCode] = useState('');
-  const [loadingCode, setLoadingCode] = useState(false);
-  const [savingCode, setSavingCode] = useState(false);
   const [reloadNonce, setReloadNonce] = useState(0);
 
   const isYoutube = project.format === 'youtube' || (project.format === 'both' && previewMode === 'youtube');
@@ -777,16 +773,6 @@ export function MotionStageView({
       }
     );
   }, [project.id, project.motionSettings]);
-
-  useEffect(() => {
-    if (panelTab === 'code' && output) {
-      setLoadingCode(true);
-      api
-        .getMotionCode(project.id)
-        .then((res) => setCode(res.code || ''))
-        .finally(() => setLoadingCode(false));
-    }
-  }, [panelTab, project.id, output]);
 
   if (stageStatus === 'running' && !output) {
     return (
@@ -847,17 +833,6 @@ export function MotionStageView({
     await onUpdateProject?.({ motionSettings });
     await onRegenerateMotion?.();
     setReloadNonce((n) => n + 1);
-  };
-
-  const handleSaveCode = async () => {
-    setSavingCode(true);
-    try {
-      await api.saveMotionCode(project.id, code);
-      setReloadNonce((n) => n + 1);
-      onNotify?.('تم حفظ كود الموشن وتحديث المعاينة', 'success');
-    } finally {
-      setSavingCode(false);
-    }
   };
 
   return (
@@ -1030,13 +1005,12 @@ export function MotionStageView({
         </div>
       </div>
 
-      {/* Right Control Panel: Scenes | Style | Code */}
+      {/* Right Control Panel: Scenes | Style */}
       <div className="lg:col-span-5 rounded-2xl bg-studio-s1 border border-studio-border-subtle overflow-hidden">
         <div className="flex border-b border-studio-border-subtle bg-studio-recessed/60 p-1.5 gap-1">
           {[
             { id: 'scenes', label: 'المشاهد', icon: ListChecks },
             { id: 'style', label: 'نمط الموشن', icon: Sliders },
-            { id: 'code', label: 'محرر الكود', icon: Code2 },
           ].map((t) => {
             const Icon = t.icon;
             const active = panelTab === t.id;
@@ -1164,30 +1138,6 @@ export function MotionStageView({
               </button>
             </div>
           )}
-
-          {panelTab === 'code' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-mono text-studio-secondary">projects/motion/{project.id}/index.html</span>
-                <button
-                  type="button"
-                  onClick={handleSaveCode}
-                  disabled={savingCode || loadingCode}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-studio-accent hover:bg-studio-accent-hover text-studio-on-accent text-xs font-bold disabled:opacity-50"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{savingCode ? 'جاري الحفظ...' : 'حفظ وتحديث المعاينة'}</span>
-                </button>
-              </div>
-              <textarea
-                rows={16}
-                dir="ltr"
-                value={loadingCode ? 'Loading...' : code}
-                onChange={(e) => setCode(e.target.value)}
-                className="w-full rounded-xl bg-studio-recessed border border-studio-border-subtle p-3 font-mono text-[11px] text-cyan-100 focus:border-studio-accent focus:outline-none"
-              />
-            </div>
-          )}
         </div>
       </div>
     </div>
@@ -1222,7 +1172,6 @@ export function MontageStageView({
   const planningDone = project.stages?.planning?.status === 'completed';
   const [srtText, setSrtText] = useState(output?.srtContent || '');
   const [cues, setCues] = useState(() => parseSrtToCues(output?.srtContent || ''));
-  const [cutPlan, setCutPlan] = useState(output?.cutPlan || []);
   const [editorMode, setEditorMode] = useState('visual'); // 'visual' | 'raw'
   const [saved, setSaved] = useState(false);
 
@@ -1230,7 +1179,6 @@ export function MontageStageView({
     const raw = output?.srtContent || '';
     setSrtText(raw);
     setCues(parseSrtToCues(raw));
-    setCutPlan(output?.cutPlan || []);
   }, [output]);
 
   if (stageStatus === 'running' && !output) {
@@ -1294,17 +1242,12 @@ export function MontageStageView({
     setEditorMode(mode);
   };
 
-  const updateCutClip = (idx, clip) => {
-    setCutPlan((prev) => prev.map((item, i) => (i === idx ? { ...item, sourceClip: clip } : item)));
-  };
-
   const handleSave = async () => {
     const finalSrt = editorMode === 'visual' ? serializeCuesToSrt(cues) : srtText;
     await onSaveOutput('montage', {
       ...output,
       srtContent: finalSrt,
       cueCount: parseSrtToCues(finalSrt).length,
-      cutPlan,
     });
     setSaved(true);
     setTimeout(() => setSaved(false), 2000);
@@ -1397,15 +1340,6 @@ export function MontageStageView({
               ))}
             </select>
             <select
-              value={project.ttsRate || '+0%'}
-              onChange={(e) => onUpdateProject?.({ ttsRate: e.target.value })}
-              className="rounded-xl bg-studio-recessed border border-studio-border-subtle px-2.5 py-1.5 text-xs text-white"
-            >
-              {TTS_RATES.map((r) => (
-                <option key={r.id} value={r.id}>{r.label}</option>
-              ))}
-            </select>
-            <select
               value={project.audioSettings?.bgmPreset ?? 'none'}
               onChange={(e) =>
                 onUpdateProject?.({
@@ -1466,7 +1400,7 @@ export function MontageStageView({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Subtitle Editor */}
-        <div className="lg:col-span-7 rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 flex flex-col">
+        <div className="lg:col-span-12 rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h4 className="text-sm font-bold text-white">محرر الترجمة المتزامنة (subs.srt)</h4>
@@ -1589,41 +1523,6 @@ export function MontageStageView({
               className="w-full flex-1 rounded-xl bg-studio-recessed border border-studio-border-subtle p-3 font-mono text-xs text-slate-200 focus:border-studio-accent focus:outline-none"
             />
           )}
-        </div>
-
-        {/* Cut Plan Editor */}
-        <div className="lg:col-span-5 rounded-2xl bg-studio-s1 border border-studio-border-subtle p-4 space-y-3">
-          <div>
-            <h4 className="text-sm font-bold text-white">جدول التقطيع والمصادر (Cut Plan)</h4>
-            <p className="text-[11px] text-studio-secondary">اختر مصدر الفيديو لكل مشهد ثم اضغط «حفظ التعديلات»</p>
-          </div>
-          <div className="space-y-2 max-h-[380px] overflow-y-auto">
-            {cutPlan.map((item, idx) => (
-              <div
-                key={item.sceneId || idx}
-                className="rounded-xl bg-studio-recessed border border-studio-border-subtle p-3 space-y-2"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-slate-200">{item.sceneTitle}</span>
-                  <span className="font-mono text-[11px] text-cyan-400">
-                    {item.startSec}s - {item.endSec}s
-                  </span>
-                </div>
-                <select
-                  value={item.sourceClip}
-                  onChange={(e) => updateCutClip(idx, e.target.value)}
-                  className="w-full rounded-lg bg-studio-s2 border border-studio-border-subtle px-2.5 py-1.5 text-xs font-mono text-slate-200 focus:border-studio-accent focus:outline-none"
-                >
-                  <option value="motion-canvas">motion-canvas (الموشن البرمجي)</option>
-                  {videoClips.map((v) => (
-                    <option key={v.name} value={v.name}>
-                      {v.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
 

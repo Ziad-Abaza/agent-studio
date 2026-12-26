@@ -38,9 +38,6 @@ export const api = {
   approveStage: (id, nextStage) =>
     request(`/api/projects/${id}/approve`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ nextStage }) }),
   pausePipeline: (id) => request(`/api/projects/${id}/pause`, { method: 'POST' }),
-  getMotionCode: (id) => request(`/api/projects/${id}/motion-code`),
-  saveMotionCode: (id, code) =>
-    request(`/api/projects/${id}/motion-code`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ code }) }),
   generateSceneImage: (id, sceneIdx, body = {}) =>
     request(`/api/projects/${id}/scenes/${sceneIdx}/image`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) }),
   clearLogs: (id) => request(`/api/projects/${id}/logs`, { method: 'DELETE' }),

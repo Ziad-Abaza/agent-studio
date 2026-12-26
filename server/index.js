@@ -293,27 +293,6 @@ app.delete('/api/projects/:id', (req, res) => {
   res.json({ deleted: ok });
 });
 
-app.get('/api/projects/:id/motion-code', (req, res) => {
-  const project = getProject(req.params.id);
-  if (!project) return res.status(404).json({ error: 'Project not found' });
-  const indexPath = path.join(DIRS.motion, project.id, 'index.html');
-  if (!fs.existsSync(indexPath)) return res.json({ code: '' });
-  res.json({ code: fs.readFileSync(indexPath, 'utf-8') });
-});
-
-app.put('/api/projects/:id/motion-code', (req, res) => {
-  const project = getProject(req.params.id);
-  if (!project) return res.status(404).json({ error: 'Project not found' });
-  const motionDir = path.join(DIRS.motion, project.id);
-  fs.mkdirSync(motionDir, { recursive: true });
-  const indexPath = path.join(motionDir, 'index.html');
-  fs.writeFileSync(indexPath, req.body?.code || '', 'utf-8');
-  project.stages.motion.updatedAt = new Date().toISOString();
-  appendLog(project, 'motion', 'تم حفظ التعديلات اليدوية على كود الموشن جرافيك.', 'info');
-  saveProject(project);
-  res.json(project);
-});
-
 app.delete('/api/projects/:id/logs', (req, res) => {
   const project = getProject(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project not found' });

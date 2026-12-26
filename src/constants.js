@@ -12,10 +12,6 @@ export const TTS_VOICES = [
   { id: 'Fenrir', label: 'Fenrir — قوي وجريء (Gemini TTS)', lang: 'GEMINI' },
 ];
 
-export const TTS_RATES = [
-  { id: '+0%', label: 'طبيعي (0%)' },
-];
-
 export const ARABIC_FONTS = ['Cairo', 'Tajawal', 'IBM Plex Sans Arabic', 'Almarai', 'Readex Pro', 'Changa'];
 export const LATIN_FONTS = ['Inter', 'JetBrains Mono', 'Space Grotesk', 'Plus Jakarta Sans', 'Roboto'];
 export const LOGO_POSITIONS = [

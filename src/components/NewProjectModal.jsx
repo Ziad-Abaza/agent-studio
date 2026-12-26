@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Sparkles, Film, Smartphone, Monitor, Layers, Upload, Clock, Volume2, ChevronDown, ChevronUp, Sliders } from 'lucide-react';
 import { api } from '../api';
-import { FORMAT_OPTIONS, MODE_OPTIONS, TONE_OPTIONS, PROMO_PRESETS, BGM_PRESETS, TTS_VOICES, TTS_RATES } from '../constants';
+import { FORMAT_OPTIONS, MODE_OPTIONS, TONE_OPTIONS, PROMO_PRESETS, BGM_PRESETS, TTS_VOICES } from '../constants';
 import { Modal, Button } from './ui';
 
 export default function NewProjectModal({ isOpen, onClose, assets, onAssetsUpdated, onCreate }) {
@@ -17,7 +17,6 @@ export default function NewProjectModal({ isOpen, onClose, assets, onAssetsUpdat
   const [targetDuration, setTargetDuration] = useState(45);
   const [approvalMode, setApprovalMode] = useState('manual');
   const [ttsVoice, setTtsVoice] = useState('Sulafat');
-  const [ttsRate, setTtsRate] = useState('+0%');
   const [selectedAssets, setSelectedAssets] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -59,7 +58,6 @@ export default function NewProjectModal({ isOpen, onClose, assets, onAssetsUpdat
       .getSettings()
       .then((s) => {
         if (s?.ttsVoice) setTtsVoice(s.ttsVoice);
-        if (s?.ttsRate) setTtsRate(s.ttsRate);
       })
       .catch(() => {});
   }, [isOpen]);
@@ -112,7 +110,6 @@ export default function NewProjectModal({ isOpen, onClose, assets, onAssetsUpdat
           targetDuration: dur,
           approvalMode,
           ttsVoice,
-          ttsRate,
           audioSettings: {
             bgmPreset,
             bgmVolume: 0.18,
@@ -403,26 +400,15 @@ export default function NewProjectModal({ isOpen, onClose, assets, onAssetsUpdat
                     <label className="block text-xs font-semibold text-slate-200 mb-2">
                       <span className="inline-flex items-center gap-1"><Volume2 className="w-3.5 h-3.5 text-cyan-400" /> المعلق الصوتي وسرعته</span>
                     </label>
-                    <div className="grid grid-cols-3 gap-2">
-                      <select
-                        value={ttsVoice}
-                        onChange={(e) => setTtsVoice(e.target.value)}
-                        className="col-span-2 rounded-xl bg-studio-recessed border border-studio-border px-3 py-2 text-xs text-white focus:border-studio-accent focus:outline-none"
-                      >
-                        {TTS_VOICES.map((v) => (
-                          <option key={v.id} value={v.id}>{v.label}</option>
-                        ))}
-                      </select>
-                      <select
-                        value={ttsRate}
-                        onChange={(e) => setTtsRate(e.target.value)}
-                        className="rounded-xl bg-studio-recessed border border-studio-border px-2.5 py-2 text-xs text-white focus:border-studio-accent focus:outline-none"
-                      >
-                        {TTS_RATES.map((r) => (
-                          <option key={r.id} value={r.id}>{r.label}</option>
-                        ))}
-                      </select>
-                    </div>
+                    <select
+                      value={ttsVoice}
+                      onChange={(e) => setTtsVoice(e.target.value)}
+                      className="w-full rounded-xl bg-studio-recessed border border-studio-border px-3 py-2 text-xs text-white focus:border-studio-accent focus:outline-none"
+                    >
+                      {TTS_VOICES.map((v) => (
+                        <option key={v.id} value={v.id}>{v.label}</option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>

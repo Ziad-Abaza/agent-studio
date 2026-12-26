@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Palette, Cpu, Save, Volume2, Type, Image as ImageIcon, Upload, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '../api';
-import { ARABIC_FONTS, LATIN_FONTS, LOGO_POSITIONS, TTS_PROVIDERS, TTS_VOICES, TTS_RATES } from '../constants';
+import { ARABIC_FONTS, LATIN_FONTS, LOGO_POSITIONS, TTS_PROVIDERS, TTS_VOICES } from '../constants';
 import { Modal, Tabs, Button } from './ui';
 
 export default function BrandSettingsModal({ isOpen, onClose, initialTab = 'brand', onSaved }) {
@@ -50,7 +50,6 @@ export default function BrandSettingsModal({ isOpen, onClose, initialTab = 'bran
         model: settings.model,
         ttsProvider: settings.ttsProvider || 'gemini',
         ttsVoice: settings.ttsVoice,
-        ttsRate: settings.ttsRate,
         ttsStyle: settings.ttsStyle || 'warm, casual, conversational',
       };
       if (settings.clearApiKey) {
@@ -396,19 +395,6 @@ export default function BrandSettingsModal({ isOpen, onClose, initialTab = 'bran
                     >
                       {TTS_VOICES.map((v) => (
                         <option key={v.id} value={v.id}>{v.label}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="settings-tts-rate" className="block text-xs font-semibold text-studio-secondary mb-1.5">سرعة الإلقاء (Edge TTS فقط)</label>
-                    <select
-                      id="settings-tts-rate"
-                      value={settings.ttsRate || '+0%'}
-                      onChange={(e) => setSettings({ ...settings, ttsRate: e.target.value })}
-                      className="w-full rounded-xl bg-studio-recessed border border-studio-border px-3.5 py-2 text-xs text-studio-primary focus:border-studio-accent focus:outline-none"
-                    >
-                      {TTS_RATES.map((r) => (
-                        <option key={r.id} value={r.id}>{r.label}</option>
                       ))}
                     </select>
                   </div>

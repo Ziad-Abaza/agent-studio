@@ -23,7 +23,6 @@ import {
   MODE_OPTIONS,
   TONE_OPTIONS,
   TTS_VOICES,
-  TTS_RATES,
   ARABIC_FONTS,
   LATIN_FONTS,
   LOGO_POSITIONS,
@@ -55,7 +54,6 @@ export default function ProjectContentPanel({
     targetDuration: proj.targetDuration || 45,
     approvalMode: proj.approvalMode || 'manual',
     ttsVoice: proj.ttsVoice || 'Sulafat',
-    ttsRate: proj.ttsRate || '+0%',
     selectedAssets: proj.selectedAssets || [],
     brand: proj.brand || globalBrand || {},
     renderSettings: {
@@ -545,26 +543,6 @@ export default function ProjectContentPanel({
                   <option key={v.id} value={v.id}>{v.label}</option>
                 ))}
               </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1.5">سرعة الإلقاء</label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {TTS_RATES.map((r) => (
-                  <button
-                    type="button"
-                    key={r.id}
-                    onClick={() => update({ ttsRate: r.id })}
-                    className={`py-1.5 px-2 rounded-lg border text-[11px] font-semibold transition ${
-                      form.ttsRate === r.id
-                        ? 'bg-cyan-500/15 border-cyan-500 text-cyan-200'
-                        : 'bg-studio-recessed border-studio-border-subtle text-studio-secondary hover:border-slate-600'
-                    }`}
-                  >
-                    {r.label}
-                  </button>
-                ))}
-              </div>
             </div>
           </section>
         </div>
