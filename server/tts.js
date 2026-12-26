@@ -25,6 +25,10 @@ function writeFakeWav(filePath, durationSec = 2.5, sampleRate = 24000) {
   buf.writeUInt16LE(16, 34);
   buf.write('data', 36);
   buf.writeUInt32LE(dataSize, 40);
+  for (let i = 0; i < numSamples; i++) {
+    const sample = Math.round(Math.sin((2 * Math.PI * 220 * i) / sampleRate) * 900);
+    buf.writeInt16LE(sample, 44 + i * 2);
+  }
   fs.writeFileSync(filePath, buf);
 }
 
