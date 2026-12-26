@@ -1,15 +1,23 @@
 # Dependencies & build artifacts
 node_modules/
+dist/
 
-# Heavy media files (raw footage & rendered exports)
-raw/*.mp4
-raw/*.mov
-raw/*.mp3
-raw/*.wav
-exports/**/*.mp4
-exports/**/*.mov
-exports/**/*.png
-exports/**/*.jpg
+# Secrets, environment & private studio settings
+.env
+.env.*
+!.env.example
+settings.json
+**/settings.json
+.studio-data/
+
+# Generated projects, details & exports
+projects/
+exports/
+
+# Uploaded raw media & assets
+raw/*
+!raw/.gitkeep
+!raw/README.md
 
 # Keep directory structure
 !.gitkeep
