@@ -26,6 +26,13 @@ import {
 import { checkFfmpeg } from './ffmpeg.js';
 import { executeStage, runPipeline, pauseProjectPipeline, STAGE_ORDER, writeStageJson } from './orchestrator.js';
 import { getMotionAssetsDir, generateSceneVisual, syncRawImageToAssets } from './media.js';
+import {
+  UpdateSettingsSchema,
+  CreateProjectSchema,
+  UpdateProjectSchema,
+  AnalyticsSchema,
+  validateBody,
+} from './schemas/requests.js';
 
 ensureDirs();
 const app = express();
@@ -145,7 +152,7 @@ app.get('/api/settings', (_req, res) => {
   res.json(sanitizeSettingsForClient(getSettings()));
 });
 
-app.put('/api/settings', (req, res) => {
+app.put('/api/settings', validateBody(UpdateSettingsSchema), (req, res) => {
   const updated = saveSettings(req.body);
   res.json(sanitizeSettingsForClient(updated));
 });
@@ -198,7 +205,7 @@ app.get('/api/projects', (_req, res) => {
   res.json(listProjects());
 });
 
-app.post('/api/projects', (req, res) => {
+app.post('/api/projects', validateBody(CreateProjectSchema), (req, res) => {
   const project = createProject(req.body);
   res.status(201).json(project);
 });
@@ -209,7 +216,7 @@ app.get('/api/projects/:id', (req, res) => {
   res.json(project);
 });
 
-app.patch('/api/projects/:id', (req, res) => {
+app.patch('/api/projects/:id', validateBody(UpdateProjectSchema), (req, res) => {
   const project = getProject(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project not found' });
   const allowed = [
@@ -308,7 +315,7 @@ app.delete('/api/projects/:id/logs', (req, res) => {
   res.json(project);
 });
 
-app.post('/api/projects/:id/analytics', (req, res) => {
+app.post('/api/projects/:id/analytics', validateBody(AnalyticsSchema), (req, res) => {
   const project = getProject(req.params.id);
   if (!project) return res.status(404).json({ error: 'Project not found' });
   const { retention3s, completionRate, notes } = req.body || {};

@@ -34,11 +34,21 @@ export default function BrandSettingsModal({ isOpen, onClose, initialTab = 'bran
   useEffect(() => {
     if (!isOpen) return;
     setSaveError('');
-    api.getBrand().then(setBrand);
-    api.getSettings().then(setSettings);
+    api.getBrand().then(setBrand).catch((err) => setSaveError(err.message || 'تعذر تحميل إعدادات البراند'));
+    api.getSettings().then(setSettings).catch((err) => setSaveError(err.message || 'تعذر تحميل إعدادات المحرك'));
   }, [isOpen]);
 
-  if (!isOpen || !brand || !settings) return null;
+  if (!isOpen) return null;
+  if (!brand || !settings) {
+    return saveError ? (
+      <Modal isOpen={isOpen} onClose={onClose} titleId="brand-settings-error" size="sm">
+        <div className="p-6 text-center space-y-3">
+          <div className="text-xs text-rose-300">{saveError}</div>
+          <Button variant="secondary" size="sm" onClick={onClose}>إغلاق</Button>
+        </div>
+      </Modal>
+    ) : null;
+  }
 
   const handleSave = async () => {
     setSaving(true);

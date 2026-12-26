@@ -45,6 +45,18 @@ describe('Agent Studio API integration (fake providers)', () => {
     expect(typeof body.hasApiKey).toBe('boolean');
   });
 
+  it('POST /api/projects rejects invalid body with 400 (Zod validation)', async () => {
+    const res = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: '', idea: '' }),
+    });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toBeTruthy();
+    expect(Array.isArray(body.details)).toBe(true);
+  });
+
   it('supports project CRUD and fake-provider planning stage', async () => {
     const createRes = await fetch(`${baseUrl}/api/projects`, {
       method: 'POST',

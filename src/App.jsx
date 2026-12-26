@@ -179,12 +179,16 @@ export default function App() {
       setEditingTitle(false);
     }
     let cancelled = false;
-    api.getProject(activeId).then((p) => {
-      if (cancelled) return;
-      setActiveProject(p);
-      setActiveStage(p.currentStage || 'planning');
-      setEditingTitle(false);
-    });
+    api.getProject(activeId)
+      .then((p) => {
+        if (cancelled) return;
+        setActiveProject(p);
+        setActiveStage(p.currentStage || 'planning');
+        setEditingTitle(false);
+      })
+      .catch((err) => {
+        if (!cancelled) notify(err.message || 'تعذر تحميل المشروع', 'error');
+      });
     return () => {
       cancelled = true;
     };
@@ -193,10 +197,14 @@ export default function App() {
   useEffect(() => {
     if (!activeProject || activeProject.status !== 'running') return;
     const timer = setInterval(async () => {
-      const updated = await api.getProject(activeProject.id);
-      setActiveProject(updated);
-      setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-      if (updated.currentStage) setActiveStage(updated.currentStage);
+      try {
+        const updated = await api.getProject(activeProject.id);
+        setActiveProject(updated);
+        setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+        if (updated.currentStage) setActiveStage(updated.currentStage);
+      } catch {
+        // Ignore transient polling errors
+      }
     }, 1200);
     return () => clearInterval(timer);
   }, [activeProject]);
@@ -218,23 +226,31 @@ export default function App() {
 
   const handleDuplicateProject = async (id, e) => {
     e.stopPropagation();
-    const copy = await api.duplicateProject(id);
-    setProjects((prev) => [copy, ...prev]);
-    setActiveId(copy.id);
-    setActiveProject(copy);
-    notify('تم نسخ المشروع بنجاح', 'success');
+    try {
+      const copy = await api.duplicateProject(id);
+      setProjects((prev) => [copy, ...prev]);
+      setActiveId(copy.id);
+      setActiveProject(copy);
+      notify('تم نسخ المشروع بنجاح', 'success');
+    } catch (err) {
+      notify(err.message || 'تعذر نسخ المشروع', 'error');
+    }
   };
 
   const handleDeleteProject = async (id, e) => {
     e.stopPropagation();
-    await api.deleteProject(id);
-    const remaining = projects.filter((p) => p.id !== id);
-    setProjects(remaining);
-    setConfirmDeleteId(null);
-    if (activeId === id) {
-      setActiveId(remaining[0]?.id || null);
+    try {
+      await api.deleteProject(id);
+      const remaining = projects.filter((p) => p.id !== id);
+      setProjects(remaining);
+      setConfirmDeleteId(null);
+      if (activeId === id) {
+        setActiveId(remaining[0]?.id || null);
+      }
+      notify('تم حذف المشروع', 'info');
+    } catch (err) {
+      notify(err.message || 'تعذر حذف المشروع', 'error');
     }
-    notify('تم حذف المشروع', 'info');
   };
 
   const handleRunAll = async () => {

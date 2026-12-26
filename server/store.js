@@ -189,6 +189,16 @@ export function getSettings() {
   };
 }
 
+function writeJsonAtomic(filePath, data, options = {}) {
+  const dir = path.dirname(filePath);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  const tmpPath = `${filePath}.${process.pid}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), { encoding: 'utf-8', ...options });
+  fs.renameSync(tmpPath, filePath);
+}
+
+export { writeJsonAtomic };
+
 export function saveSettings(newSettings = {}) {
   ensureDirs();
   const current = getSettings();
@@ -218,7 +228,7 @@ export function saveSettings(newSettings = {}) {
     setEnvVar(envKeyName, newSettings.apiKey.trim());
   }
 
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(merged, null, 2), { encoding: 'utf-8', mode: 0o600 });
+  writeJsonAtomic(SETTINGS_FILE, merged, { mode: 0o600 });
   return {
     ...merged,
     apiKey: process.env[envKeyName] || '',
@@ -629,9 +639,8 @@ export function saveProject(project) {
     throw new Error('Invalid project id');
   }
   const dir = path.join(DIRS.studioProjects, project.id);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   project.updatedAt = new Date().toISOString();
-  fs.writeFileSync(path.join(dir, 'project.json'), JSON.stringify(project, null, 2), 'utf-8');
+  writeJsonAtomic(path.join(dir, 'project.json'), project);
   return project;
 }
 

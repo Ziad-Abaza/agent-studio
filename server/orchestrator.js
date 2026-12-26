@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { DIRS, getProject, saveProject, appendLog } from './store.js';
+import { DIRS, getProject, saveProject, appendLog, writeJsonAtomic } from './store.js';
 import { validateStageOutput } from './schemas/stages.js';
 import { runPlanningAgent } from './agents/planning.js';
 import { runMotionAgent } from './agents/motion.js';
@@ -38,9 +38,7 @@ export function readStageJson(projectId, stage) {
 
 export function writeStageJson(projectId, stage, data) {
   const filePath = getStageFilePath(projectId, stage);
-  const dir = path.dirname(filePath);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf-8');
+  writeJsonAtomic(filePath, data);
   return filePath;
 }
 
